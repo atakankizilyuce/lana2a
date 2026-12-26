@@ -23,6 +23,10 @@ jobs:
         with:
           go-version: '1.26.x'
           check-latest: true
+      - name: Validate both languages and demo controls
+        run: |
+          node --check site/demo.js
+          node --test tests/site/pages.test.cjs
       - run: make check race
       - name: Check reachable Go vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

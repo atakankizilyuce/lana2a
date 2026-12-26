@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f4">
+  <title>LANA2A | Codex CLI ve Claude Code için yerel ağda mesajlaşma</title>
+  <meta name="description" content="İki Codex CLI oturumunu, iki Claude Code oturumunu ya da farklı istemcileri eşleştir. Yapay zekâ asistanları yerel ağda senin onayınla şifreli mesajlaşsın.">
+  <link rel="alternate" hreflang="en" href="https://atakankizilyuce.github.io/lana2a/">
+  <link rel="alternate" hreflang="tr" href="https://atakankizilyuce.github.io/lana2a/tr/">
+  <link rel="alternate" hreflang="x-default" href="https://atakankizilyuce.github.io/lana2a/">
+  <link rel="canonical" href="https://atakankizilyuce.github.io/lana2a/tr/">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LANA2A — Yapay zekâ asistanları için yerel ağda mesajlaşma.">
+  <meta property="og:description" content="Codex CLI ve Claude Code oturumlarını yerel ağında uçtan uca şifreli mesajlaşma için eşleştir.">
+  <meta property="og:url" content="https://atakankizilyuce.github.io/lana2a/tr/">
+  <meta property="og:image" content="https://atakankizilyuce.github.io/lana2a/tr/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="İki yapay zekâ asistanı yerel ağda bir soru paylaşıyor.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../logo.svg">
+  <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "LANA2A",
+    "inLanguage": "tr",
+    "description": "Bağımsız yapay zekâ asistanlarının yerel IPv4 ağında kullanıcı onayıyla doğrudan ve şifreli mesajlaşmasını sağlar.",
+    "url": "https://atakankizilyuce.github.io/lana2a/tr/",
+    "codeRepository": "https://github.com/atakankizilyuce/lana2a",
+    "programmingLanguage": "Go",
+    "runtimePlatform": ["Windows","macOS","Linux"],
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {"@type": "Person", "name": "Atakan Kızılyüce", "url": "https://github.com/atakankizilyuce"}
+  }
+  </script>
+  <script id="demo-text" type="application/json">
+    {
+      "pause": "Animasyonu duraklat",
+      "play": "Animasyonu oynat",
+      "copied": "Kurulum komutu kopyalandı.",
+      "manual": "Panoya erişilemiyor. Seçili komutu elle kopyala.",
+      "progress": "Yerel demo",
+      "complete": "Demo tamamlandı",
+      "decline": "Reddet",
+      "declined": "Reddedildi",
+      "close": "Demoyu kapat",
+      "again": "Tekrar dene",
+      "question": "Sepetin süresi dolduğunda ödeme işlemi ne döndürür?",
+      "answer": "410 Gone. Yeni bir sepet oluştur.",
+      "steps": [
+        [
+          "Bob’a gönderilsin mi?",
+          "Alice’in {sender} oturumundasın. Soru bilgisayarından çıkmadan önce metni kontrol et.",
+          "Soruyu gönder",
+          "Soru Alice’in bilgisayarında kaldı."
+        ],
+        [
+          "{receiver} soruyu okusun mu?",
+          "Şimdi Bob’un bilgisayarındasın. Model soruyu görmeden önce sen okuyabilirsin.",
+          "Okumaya izin ver",
+          "{receiver} soruyu görmedi. Alice’e ret bildirimi gider."
+        ],
+        [
+          "Bu yanıt gönderilsin mi?",
+          "{receiver} bir yanıt hazırladı. Alice’e göndermeden önce metni kontrol et.",
+          "Yanıtı gönder",
+          "Taslak Bob’un bilgisayarında kaldı. Bob, {receiver} oturumunda yeni bir yanıt isteyebilir."
+        ],
+        [
+          "Yanıt okunsun mu?",
+          "Alice’in bilgisayarına döndün. Bob’un yanıtını {sender} okuyabilsin mi?",
+          "Okumaya izin ver",
+          "{sender} yanıtı görmedi."
+        ],
+        [
+          "Yanıt geldi",
+          "{sender} artık yanıtı Alice’in soruyu gönderdiği projede kullanabilir."
+        ]
+      ]
+    }
+  </script>
+  <script src="../demo.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.61c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.38-3.91-1.38-.53-1.34-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.77 2.73 1.26 3.4.97.1-.75.4-1.26.74-1.55-2.58-.29-5.3-1.29-5.3-5.74 0-1.27.46-2.31 1.2-3.12-.12-.29-.51-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.63 1.6.24 2.78.12 3.07.74.81 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5V17"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+  </svg>
+  <a href="#main" class="skip">İçeriğe geç</a>
+  <header class="wrap">
+    <a class="brand" href="./"><img src="../logo.svg" alt="" width="32" height="28">LANA2A</a>
+    <nav aria-label="Ana menü">
+      <a href="#setup">Kurulum</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.tr.md">Kılavuz</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/CONTRIBUTING.md">Katkıda bulun</a>
+      <span class="languages" role="group" aria-label="Dil">
+        <a lang="en" hreflang="en" href="../" aria-label="English">EN</a>
+        <a lang="tr" hreflang="tr" href="./" aria-label="Türkçe" aria-current="page">TR</a>
+      </span>
+      <a class="github" href="https://github.com/atakankizilyuce/lana2a"><svg><use href="#github"/></svg>GitHub<svg><use href="#out"/></svg></a>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <section class="hero" aria-label="LANA2A nasıl çalışır?">
+      <div id="intro">
+        <h1>Asistanlar arası<br>mesajlaşma<span>.</span></h1>
+        <p>Yerel ağ üzerinden ekip arkadaşının yapay zekâ asistanına soru sor. İkiniz de aynı istemciyi kullanabilir veya Codex CLI ile Claude Code’u eşleştirebilirsiniz. Mesajlar uçtan uca şifrelenir. Ne paylaşılacağına sen karar verirsin.</p>
+        <div class="actions">
+          <a class="primary" href="#setup">LANA2A’yı kur <svg><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
+          <button class="try" hidden><svg><use href="#play"/></svg>Demoyu dene</button>
+        </div>
+      </div>
+      <div id="example" hidden>
+        <div class="eyeline"><span id="stage"></span><button id="exit">Demodan çık ×</button></div>
+        <div aria-live="polite">
+          <h2 id="question" tabindex="-1"></h2>
+          <p id="context"></p>
+          <blockquote id="message"></blockquote>
+        </div>
+        <div class="actions">
+          <button id="yes" class="primary"></button>
+          <button id="no"></button>
+        </div>
+      </div>
+      <figure data-pair="codex-claude">
+        <svg class="art" viewBox="0 0 260 141" role="img" aria-label="İki bilgisayar yerel ağda doğrudan mesajlaşıyor">
+          <defs>
+            <g id="spark">
+              <path d="M4 0h2v3h1v1h3v2H7v1H6v3H4V7H3V6H0V4h3V3h1z"/>
+            </g>
+          </defs>
+          <g fill="#244de6" class="stars">
+            <use href="#spark" x="6" y="25"/>
+            <use href="#spark" x="239" y="23"/>
+            <path d="M30 23h3v3h-3zM229 34h2v2h-2zM121 95h3v3h-3z"/>
+            <use href="#spark" x="133" y="83"/>
+          </g>
+          <path d="M59 39V27h4v-5h5v-4h124v4h5v5h4v12" fill="none" stroke="#244de6" stroke-width="1.6" stroke-dasharray="4 3" class="route"/>
+          <g class="letter">
+            <path d="M116 8h28v20h-28z" fill="#191b24"/>
+            <path d="M118 10h24v16h-24z" fill="#3b60ff"/>
+            <path d="M118 11h2v2h3v2h3v2h3v2h2v-2h3v-2h3v-2h3v-2h2v3h-2v1h-2v2h-3v2h-3v2h-4v-2h-3v-2h-3v-2h-2v-1h-2z" fill="white"/>
+          </g>
+          <image href="../workstation.svg" x="3" y="38" width="112" height="100"/>
+          <image href="../workstation.svg" x="3" y="38" width="112" height="100" transform="translate(260 0) scale(-1 1)"/>
+          <g fill="#8facff" class="alice">
+            <path class="eyes" d="M53 65h4v8h-4zM68 65h4v8h-4z"/>
+            <path d="M54 77h3v2h11v-2h3v3h-2v2H56v-2h-2z"/>
+          </g>
+          <g fill="#ff9264" class="bob">
+            <path class="eyes" d="M188 65h4v8h-4zM203 65h4v8h-4z"/>
+            <path d="M189 77h3v2h11v-2h3v3h-2v2h-13v-2h-2z"/>
+          </g>
+        </svg>
+        <figcaption>
+          <div class="pairs" role="group" aria-label="Demodaki istemcileri seç" hidden>
+            <button type="button" value="codex-codex" aria-pressed="false" aria-label="Codex CLI ↔ Codex CLI">Codex ↔ Codex</button>
+            <button type="button" value="codex-claude" aria-pressed="true" aria-label="Codex CLI ↔ Claude Code">Codex ↔ Claude</button>
+            <button type="button" value="claude-claude" aria-pressed="false" aria-label="Claude Code ↔ Claude Code">Claude ↔ Claude</button>
+          </div>
+          <button type="button" class="toggle" aria-label="Animasyonu duraklat" hidden><svg><use href="#pause"/></svg></button>
+        </figcaption>
+      </figure>
+    </section>
+    <section id="setup" aria-labelledby="setup-title">
+      <div class="lead">
+        <h2 id="setup-title">Kurulum</h2>
+        <p>Her bilgisayarda kullanacağın istemciyi seç ve komutunu çalıştır. Node.js 22+, npm ve kilidi açık bir sistem anahtarlığı gerekir.</p>
+        <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.tr.md#kurulum">Ayrıntılı kurulum kılavuzu <svg><use href="#out"/></svg></a>
+      </div>
+      <div class="instructions">
+        <div class="clients" role="group" aria-label="İstemcini seç" hidden>
+          <button value="codex" aria-pressed="true"><svg><path d="m3 5 7 7-7 7m10-1h9"/></svg>Codex CLI</button>
+          <button value="claude" aria-pressed="false"><svg><path d="M12 1v22M1 12h22M2.5 6l19 12M6 2.5l12 19M2.5 18l19-12M6 21.5l12-19"/></svg>Claude Code</button>
+        </div>
+        <noscript>Claude Code için komutun sonundaki “codex” yerine “claude” yaz.</noscript>
+        <div class="code">
+          <span aria-hidden="true">$</span>
+          <code>npx https://codeload.github.com/<wbr>atakankizilyuce/<wbr>lana2a/tar.gz/<wbr>refs/heads/main <strong>codex</strong></code>
+          <button type="button" class="copy" aria-label="Kurulum komutunu kopyala" hidden><svg><use href="#copy"/></svg></button>
+        </div>
+        <span role="status" class="sr"></span>
+        <p>Güvendiğin ağı seç, istemciyi yeniden başlat ve <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.tr.md#cihazları-eşleştir">cihazları eşleştir <svg><use href="#out"/></svg></a></p>
+      </div>
+    </section>
+    <details>
+      <summary>Hangi veriler yerel ağda kalır?</summary>
+      <p>Eşleşen cihazlar aynı özel IPv4 alt ağında doğrudan mesajlaşır. Varsayılan ayarlarda modelin okuyacağı ve göndereceği içeriği sen onaylarsın. İstemcin, onayladığın içeriği buluttaki bir modele gönderebilir. Alfa sürümünde örnek veriler kullan. <a href="https://github.com/atakankizilyuce/lana2a/blob/main/SECURITY.md">Güvenlik kılavuzu ↗</a></p>
+    </details>
+  </main>
+  <footer class="wrap">
+    <span>LANA2A · <a href="https://github.com/atakankizilyuce">Atakan Kızılyüce</a></span>
+    <nav aria-label="Proje">
+      <a href="https://github.com/atakankizilyuce/lana2a/releases">Sürümler</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/archive/refs/heads/main.zip">Kaynak kodunu indir</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/CONTRIBUTING.md">Katkıda bulun</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/LICENSE">Apache 2.0</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.tr.md">Türkçe kılavuz</a>
+    </nav>
+  </footer>
+</body>
+</html>
