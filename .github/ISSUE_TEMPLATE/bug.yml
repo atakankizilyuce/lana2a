@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a reproducible problem with LANA2A
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security problem, follow SECURITY.md instead.
+        Remove personal data, credentials, message content, invitation codes and network addresses.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Environment
+      description: Give the LANA2A version, OS, CPU, CLI name and version on both peers.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the approval policy and whether each session was busy or idle.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Include redacted errors if relevant.
+    validations:
+      required: true

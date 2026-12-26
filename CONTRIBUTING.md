@@ -1,0 +1,60 @@
+# Contributing to LANA2A
+
+Create a branch from the latest `main` using `git switch -c feature/<topic>`. Use this convention for fixes and documentation too. Keep each change focused and open a pull request to `main`. Maintainers should require the CI checks before merging and restrict creation of `v*` tags to release maintainers.
+
+## Language
+
+Use English for branch names, commits, pull requests, code comments, variables, function names, tests, configuration, workflow steps and user-facing messages. The English README is the primary guide. Keep translated guides in dedicated files such as `README.tr.md`. Preserve all command names, identifiers, paths and quoted program output in translations.
+
+## Local checks
+
+Install the latest Go 1.26 patch. Run these from the repository root.
+
+```sh
+make check test
+make race
+make build
+./bin/lana2a version
+```
+
+The race detector requires a compatible C compiler. Without Make, run `go mod tidy -diff`, `go mod verify`, `go vet ./...`, `go test ./...` and `go build ./cmd/lana2a`. Use `gofmt` on changed Go files. Add regression coverage and run the relevant clients before changing consent or routing behavior.
+
+### Containers
+
+Docker Compose v2 can run the Go tests and smoke-test the packaged Linux CLI. The build downloads modules and verifies them against `go.sum`. The test runner uses an internal Docker bridge to exercise peer discovery and messaging with synthetic identities on eth0. The CLI image has networking disabled. Neither service receives host credentials, published ports or Internet access.
+
+```sh
+docker compose run --rm --build test
+docker compose run --rm --build cli version
+```
+
+Keep the desktop integration native so it can access the local OS keyring and the running CLI session. Never mount a live profile or a container engine socket for a test. On networks using an HTTPS inspection proxy, supply your trusted PEM bundle to the Docker build as a BuildKit secret, for example `docker build --secret id=go_ca,src=/path/to/ca-bundle.pem --target test -t lana2a-test .`, then run `docker run --rm --network none lana2a-test`.
+
+## Release procedure
+
+1. In a reviewed `feature/release-<version>` pull request, update `VERSION` without a leading v and add a dated `## [vX.Y.Z]` section to `CHANGELOG.md`. Follow [Semantic Versioning](https://semver.org/). Prereleases may end in `-alpha.N`, `-beta.N` or `-rc.N`, starting at 1. Record migrations or incompatible protocol changes.
+2. From a clean Linux checkout with Bash, Go, Git, tar, zip and sha256sum, run `make package`. It requires a new `dist/v<version>` directory. Inspect the six archives for Linux, macOS and Windows on amd64 and arm64, the embedded commit, version, license notices and checksum manifest.
+3. After merging and verifying CI on `main`, create and push an annotated tag for that exact commit only.
+
+   ```sh
+   tag="v$(cat VERSION)"
+   git tag -a "$tag" -m "LANA2A $tag"
+   git push origin "refs/tags/$tag"
+   ```
+
+4. The tag workflow reruns native tests, race detection, vulnerability checks and Docker smoke tests. It checks ancestry and version, builds the six archives and generates GitHub provenance attestations. Only the final job can create a draft GitHub release. No image or package is published automatically.
+5. Before publishing, review the generated notes, including known platform constraints. Download all assets to an empty directory. Run `sha256sum -c SHA256SUMS` and `gh attestation verify <archive> --repo atakankizilyuce/lana2a` for each archive. Test installs on representative machines. Check discovery, pairing, an idle incoming request, refusal, reply approval, file rejection and offline expiry using test data. Confirm that alpha, beta and RC drafts remain marked as prereleases. Publish manually only after these checks pass.
+6. If a published build fails, warn users, recommend the last known good version and ship a new patch through the same process. Never overwrite published artifacts or move existing tags.
+
+## Parallel development
+
+One parallel task gets one worktree and one feature branch. For example, from the integration checkout, create two environments from the same commit.
+
+```sh
+git worktree add -b feature/discovery ../lana2a-discovery HEAD
+git worktree add -b feature/consent ../lana2a-consent HEAD
+```
+
+Test and commit in each worktree. Merge the topic branches with `git merge --no-ff` on the integration feature branch, then repeat the full checks. Before the first merge to main, use the current integration branch as the base for further work.
+
+For [SonarQube Cloud](docs/sonarcloud.md), configure the repository analysis secret. To measure coverage locally on an isolated private test adapter, set `LANA2A_TEST_INTERFACE` to its name and run `go test -coverpkg=./... -covermode=atomic -coverprofile=coverage.out ./...` followed by `go tool cover -func=coverage.out`. The opt-in tests broadcast synthetic identities. To check a compatible installed Codex daemon with an isolated temporary profile and no model credentials, run `LANA2A_CODEX_SMOKE=1 go test -count=1 -run '^TestCodexSmoke$' ./internal/bridge` in a POSIX shell.

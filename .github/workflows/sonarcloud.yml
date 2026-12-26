@@ -1,0 +1,110 @@
+name: SonarQube Cloud
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: >-
+      ${{ github.repository == 'atakankizilyuce/lana2a' &&
+          (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
+          (github.event_name != 'pull_request' ||
+           (github.event.pull_request.head.repo.full_name == github.repository &&
+            github.event.pull_request.user.login != 'dependabot[bot]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check analysis token and region
+        env:
+          REGION: ${{ vars.SONAR_REGION || 'eu' }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          [[ -n "$SONAR_TOKEN" ]] || { echo "::error::Missing SONAR_TOKEN"; exit 1; }
+          case "$REGION" in
+            eu) echo "region_arg=" >> "$GITHUB_ENV" ;;
+            us|au) echo "region_arg=-Dsonar.region=$REGION" >> "$GITHUB_ENV" ;;
+            *) echo "::error::Invalid SONAR_REGION"; exit 1 ;;
+          esac
+      - name: Include real multicast and TLS paths in coverage on an isolated LAN
+        run: |
+          docker compose build test
+          docker compose run --rm -T test sh -ec '
+            go test -count=1 -coverpkg=./... -covermode=atomic -coverprofile=/tmp/coverage.out ./... >&2
+            go tool cover -func=/tmp/coverage.out >&2
+            cat /tmp/coverage.out
+          ' > coverage.out
+          head -n 1 coverage.out | grep -Fx "mode: atomic"
+      - name: Select Git integration for the checkout format
+        run: |
+          # The scanner's JGit reader currently treats SHA-256 index entries as SHA-1.
+          if [[ "$(git rev-parse --show-object-format)" == sha256 ]]; then
+            echo "scm_args=-Dsonar.scm.disabled=true -Dsonar.scm.exclusions.disabled=true -Dsonar.scm.revision=$GITHUB_SHA" >> "$GITHUB_ENV"
+          fi
+      - name: Analyze and wait for the quality gate
+        id: analysis
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: ${{ env.region_arg }} ${{ env.scm_args }}
+      - name: Show public quality gate conditions and finding locations
+        if: ${{ !cancelled() && steps.analysis.outcome != 'skipped' && (vars.SONAR_REGION || 'eu') == 'eu' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SCAN_RESULT: ${{ steps.analysis.outcome }}
+        run: |
+          project='atakankizilyuce_lana2a'
+          query=()
+          if [[ -n "$PR_NUMBER" ]]; then query+=(--data-urlencode "pullRequest=$PR_NUMBER"); fi
+          sonar_report() {
+            local endpoint="$1" key="$2"
+            shift 2
+            curl -fsS --max-time 15 --get "https://sonarcloud.io/api/$endpoint" \
+              --data-urlencode "$key=$project" "${query[@]}" "$@"
+          }
+          sonar_report qualitygates/project_status projectKey | jq -c '
+            .projectStatus | {status}, (.conditions[] |
+              {metricKey,status,comparator,errorThreshold,actualValue})
+          ' || echo "::notice::Public gate conditions unavailable."
+          if [[ "$SCAN_RESULT" == failure ]]; then
+            sonar_report issues/search componentKeys -d resolved=false -d ps=100 | jq -c '
+              .issues[] | {rule,component,line,message}
+            ' || echo "::notice::Public issue details unavailable."
+            sonar_report hotspots/search projectKey -d status=TO_REVIEW -d ps=100 | jq -c '
+              .hotspots[] | {securityCategory,component,line}
+            ' || echo "::notice::Public hotspot details unavailable."
+          fi
+      - name: Report public main branch metrics
+        if: ${{ success() && github.ref == 'refs/heads/main' && (vars.SONAR_REGION || 'eu') == 'eu' }}
+        run: |
+          url='https://sonarcloud.io/api/measures/component'
+          project='atakankizilyuce_lana2a'
+          metrics='coverage,duplicated_lines_density,bugs,vulnerabilities,code_smells,security_hotspots'
+          if curl -fsS --max-time 15 --get "$url" --data-urlencode "component=$project" \
+            --data-urlencode "metricKeys=$metrics" | jq -er '
+              .component.measures | select(length > 0) | sort_by(.metric)[] |
+              select(.value | test("^[0-9.]+$")) | "| " + .metric + " | " + .value + " |"
+            ' > "$RUNNER_TEMP/sonar-metrics.md"; then
+            {
+              echo '### SonarQube Cloud metrics on main'
+              echo '| Metric | Value |'
+              echo '| --- | ---: |'
+              cat "$RUNNER_TEMP/sonar-metrics.md"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Public metrics unavailable. See the scanner's dashboard link."
+          fi
