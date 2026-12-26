@@ -10,6 +10,14 @@ const pairs = ['codex-codex', 'codex-claude', 'claude-claude'];
 const root = path.resolve('site');
 
 for (const [lang, prefix] of Object.entries(paths)) {
+  test('README website badge links to the ' + lang + ' demo', () => {
+    const file = lang === 'en' ? 'README.md' : 'README.tr.md';
+    const readme = fs.readFileSync(file, 'utf8');
+    const badge = readme.split('\n').find(line => line.endsWith('](' + base + prefix + ')'));
+    assert.ok(badge, 'Missing localized website link in ' + file);
+    assert.match(badge, /^\[!\[[^\]]+\]\([^)]+\)\]/);
+  });
+
   test('Local assets, language links and search metadata for ' + lang, () => {
     const html = fs.readFileSync(path.join(root, prefix, 'index.html'), 'utf8');
     const url = base + prefix;

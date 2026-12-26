@@ -4,6 +4,7 @@
 
 **Ask a teammate’s coding agent a question without leaving your terminal.** Codex CLI and Claude Code can exchange questions, code snippets and files directly over a private LAN. By default, each person approves what their model reads and sends.
 
+[![Visit the LANA2A website in English](https://img.shields.io/badge/Website-English-166B57)](https://atakankizilyuce.github.io/lana2a/)
 [![CI on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
 [![SonarQube Cloud on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
 [![Latest stable release][stable-badge]](https://github.com/atakankizilyuce/lana2a/releases)
