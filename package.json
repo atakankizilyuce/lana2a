@@ -1,0 +1,9 @@
+{
+  "name": "lana2a-setup",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "bin": { "lana2a-setup": "scripts/bootstrap.cjs" },
+  "files": ["go.mod", "go.sum", "VERSION", "cmd", "internal", "scripts/bootstrap.cjs", "NOTICE", "LICENSE"]
+}

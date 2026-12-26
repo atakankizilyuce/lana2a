@@ -19,11 +19,30 @@
 
 ## Kurulum
 
+Her iki bilgisayarda da Node.js 22+ ve npm kullan. Sistem anahtarlığının kilidini aç ve bilgisayarları aynı özel IPv4 alt ağına bağla. Güvendiğin bir dizinde istemcine uygun **tek komutu** çalıştır.
+
+**Codex CLI**
+
+```sh
+npx https://codeload.github.com/atakankizilyuce/lana2a/tar.gz/refs/heads/main codex
+```
+
+**Claude Code**
+
+```sh
+npx https://codeload.github.com/atakankizilyuce/lana2a/tar.gz/refs/heads/main claude
+```
+
+Güvendiğin ağ bağdaştırıcısını seç ve istemcini yeniden aç. MCP sunucusu otomatik başlar. Kurulum GitHub’daki `main` dalını bilgisayarında derler. Go gerekirse indirmeden önce izin ister ve dosyanın sağlama toplamını doğrular. İncelediğin bir sürümden kurmak, eklenti kullanmak veya kaydı kaldırmak için [kurulum kılavuzuna](docs/install.md) bak. Komut PATH üzerinde yoksa aşağıdaki `lana2a` çağrılarında `~/.lana2a/bin/lana2a`, PowerShell’de ise `& "$HOME\.lana2a\bin\lana2a.exe"` kullan.
+
+<details>
+<summary>Go 1.26+ ile elle derle ve istemciye tanıt</summary>
+
 Her iki bilgisayarda da aynı özel IPv4 alt ağına bağlı bir masaüstü oturumu, **Go 1.26** ve kilidi açık bir sistem anahtarlığı gerekir. LANA2A Windows’ta Credential Manager, macOS’te Keychain, Linux’ta ise D-Bus üzerinden Secret Service kullanır. İstemci yerel süreci kendisi başlatır. Ayrı bir sohbet penceresi, veritabanı veya merkezi mesaj sunucusu gerekmez.
 
 İki bilgisayarda da repo kök dizininde derleme yap. İstemciye tanıttıktan sonra çalıştırılabilir dosyanın konumunu değiştirme. Aşağıdaki PATH ayarları mevcut terminal oturumu boyunca geçerlidir.
 
-<details open>
+<details>
 <summary><strong>Windows · PowerShell</strong></summary>
 
 ```powershell
@@ -53,6 +72,8 @@ lana2a init --interface "Wi-Fi" --name alice
 ```
 
 İstemcini **bir kez** tanıt. Projenin ağda kolay tanınan bir adla görünmesi için oturumu açmadan önce proje dizininde `lana2a project api` çalıştırabilirsin. Varsayılan etiket dizin adını gizler.
+
+</details>
 
 | İstemci | Kurulum | Otomatik bildirimler |
 | --- | --- | --- |
