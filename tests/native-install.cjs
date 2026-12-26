@@ -15,13 +15,16 @@ assert.ok(['darwin', 'win32'].includes(process.platform));
 const limits = { encoding: 'utf8', timeout: 90_000, killSignal: 'SIGKILL' };
 const run = (cmd, ...args) => execFileSync(cmd, args, limits);
 const cache = JSON.parse(run('go', 'env', '-json', 'GOCACHE', 'GOMODCACHE'));
-const home = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'lana2a smoke-'));
+// Keychain Services resolves the search list from the macOS login home.
+// Use that disposable runner account so all subprocesses see the same list.
+const windows = process.platform === 'win32';
+const temporary = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'lana2a smoke-'));
+const home = windows ? temporary : os.homedir();
 Object.assign(process.env, cache, {
   HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'),
-  LOCALAPPDATA: path.join(home, 'AppData', 'Local'), CODEX_HOME: path.join(home, '.codex'),
+  LOCALAPPDATA: path.join(home, 'AppData', 'Local'), CODEX_HOME: path.join(temporary, '.codex'),
 });
 
-const windows = process.platform === 'win32';
 const binary = path.join(home, '.lana2a', 'bin', windows ? 'lana2a.exe' : 'lana2a');
 const config = path.join(process.env.CODEX_HOME, 'config.toml');
 const profile = path.join(windows ? process.env.APPDATA : path.join(home, 'Library', 'Application Support'), 'lana2a');
@@ -42,7 +45,7 @@ function useTemporaryKeychain() {
   console.log('Preparing an isolated macOS keychain.');
   const search = security('list-keychains', '-d', 'user');
   const [original] = search.length ? security('default-keychain', '-d', 'user') : [];
-  const chain = path.join(home, 'smoke.keychain-db');
+  const chain = path.join(temporary, 'smoke.keychain-db');
   const password = randomBytes(32).toString('hex');
   security('create-keychain', '-p', password, chain);
   const restore = () => {
@@ -54,14 +57,8 @@ function useTemporaryKeychain() {
     security('list-keychains', '-d', 'user', '-s', chain);
     security('default-keychain', '-d', 'user', '-s', chain);
     security('unlock-keychain', '-p', password, chain);
-    // A hosted runner cannot approve a GUI prompt. Seed a disposable key
-    // readable by the same system utility used by go-keyring. The profile,
-    // identity, encrypted vault and registration are still created by setup.
-    console.log('Provisioning the test key in the isolated macOS keychain.');
-    security('add-generic-password', '-s', 'lana2a', '-a', 'profile-v1',
-      '-T', '/usr/bin/security', '-w', randomBytes(32).toString('hex'), chain);
-    console.log('Checking noninteractive access to the disposable test key.');
-    security('find-generic-password', '-s', 'lana2a', '-wa', 'profile-v1');
+    assert.deepEqual(security('list-keychains', '-d', 'user'), [chain]);
+    assert.deepEqual(security('default-keychain', '-d', 'user'), [chain]);
     return restore;
   } catch (error) {
     restore();
@@ -72,7 +69,7 @@ function useTemporaryKeychain() {
 function install() {
   // Choose the first eligible adapter. Never start discovery or the MCP server.
   const result = spawnSync(process.execPath, ['scripts/bootstrap.cjs', 'codex', '--name', 'smoke'],
-    { ...limits, input: '1\n' });
+    { ...limits, timeout: windows ? limits.timeout : 30000, input: '1\n' });
   if (result.error) {
     console.error(result.stderr);
     console.error('Installed binary, created profile folder, saved vault, registered MCP:',
@@ -91,6 +88,7 @@ function install() {
   return result.stdout;
 }
 
+assert.ok(!fs.existsSync(profile) && !fs.existsSync(path.join(home, '.lana2a')));
 let restore;
 try {
   if (!windows) restore = useTemporaryKeychain();
@@ -118,5 +116,5 @@ try {
   console.log('Native keyring, profile identity, TTL and Codex registration survived reinstall.');
 } finally {
   restore?.();
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 });
+  fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 3 });
 }
