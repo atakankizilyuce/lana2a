@@ -303,3 +303,45 @@ func TestProfileExpiryAndInvalidPolicy(t *testing.T) {
 		t.Fatal("invalid invite accepted")
 	}
 }
+
+func TestPolicyChangeInvalidatesApproval(t *testing.T) {
+	a, b := paired(t)
+	_, err := a.Send("@bob/web", "", "private question", "", yes)
+	check(t, err)
+	flush(t, a, b)
+	changePolicy := func(mode string) Review {
+		return func(string, bool) (string, error) {
+			err := b.Vault.Update(func(s *State) error { return s.Policy("alice", b.Project, mode) })
+			return "yes", err
+		}
+	}
+	result, err := b.Inbox(changePolicy("auto-reply"))
+	if !errors.Is(err, errStale) || result.Text != "" {
+		t.Fatal("read approved under a stale policy")
+	}
+	check(t, b.Vault.Update(func(s *State) error { return s.Policy("alice", b.Project, "manual") }))
+	item, err := b.Inbox(yes)
+	check(t, err)
+	if _, err := b.Send("", item.ID, "answer", "", changePolicy("auto-read")); !errors.Is(err, errStale) {
+		t.Fatal("reply queued under a stale policy")
+	}
+	if load(t, b).Messages[item.ID].Status != processing {
+		t.Fatal("stale approval consumed the question")
+	}
+}
+
+func TestReplyMustMatchDirectedQuestion(t *testing.T) {
+	a, b := paired(t)
+	id, err := a.Send("@bob/web", "", "question", "", yes)
+	check(t, err)
+	expires := load(t, a).Messages[id].Frame.Expires
+	reply := Frame{Kind: "reply", ID: token(), Parent: id, From: "wrong", To: a.Project, Text: "answer", Expires: expires}
+	raw, err := json.Marshal(reply)
+	check(t, err)
+	if _, err := a.Receive(load(t, b).ID(), raw); !errors.Is(err, errInvalid) {
+		t.Fatal("reply from a different project was accepted")
+	}
+	if load(t, a).Messages[id].Status != queued {
+		t.Fatal("invalid reply removed the queued question")
+	}
+}

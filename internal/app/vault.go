@@ -19,7 +19,10 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-const maxState = 32 << 20
+const (
+	maxState      = 32 << 20
+	vaultFilename = "state.vault"
+)
 
 var label = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
 
@@ -112,7 +115,7 @@ func Init(name, iface string) error {
 		return err
 	}
 	defer lock.Unlock()
-	if _, err = os.Lstat(filepath.Join(dir, "state.vault")); !os.IsNotExist(err) {
+	if _, err = os.Lstat(filepath.Join(dir, vaultFilename)); !os.IsNotExist(err) {
 		return errors.New("profile already exists or is inaccessible")
 	}
 	for _, sub := range []string{"Share", "Received"} {
@@ -163,7 +166,7 @@ func (v *Vault) write(s *State) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), filepath.Join(v.dir, "state.vault"))
+	return os.Rename(f.Name(), filepath.Join(v.dir, vaultFilename))
 }
 func (v *Vault) Load() (*State, error)                { return v.transaction(nil) }
 func (v *Vault) Update(edit func(*State) error) error { _, err := v.transaction(edit); return err }
@@ -173,7 +176,7 @@ func (v *Vault) transaction(edit func(*State) error) (*State, error) {
 		return nil, err
 	}
 	defer lock.Unlock()
-	data, err := os.ReadFile(filepath.Join(v.dir, "state.vault"))
+	data, err := os.ReadFile(filepath.Join(v.dir, vaultFilename))
 	if err != nil {
 		return nil, err
 	}

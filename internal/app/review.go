@@ -69,6 +69,7 @@ func (f Frame) preview() string {
 	}
 	return info + "Text (untrusted, quoted): " + fmt.Sprintf("%q", f.Text)
 }
+
 func (a Session) Send(target, parent, text, file string, review Review) (string, error) {
 	if !validText(text) {
 		return "", errors.New("provide 1-4096 bytes of plain text without control characters")
@@ -81,59 +82,78 @@ func (a Session) Send(target, parent, text, file string, review Review) (string,
 	if err != nil {
 		return "", err
 	}
-	f := Frame{ID: token(), From: a.Project, Kind: "ask", Text: text, File: file, Data: data, Expires: time.Now().Add(s.TTL).Unix()}
-	var peer string
-	if parent != "" {
-		m := s.Messages[parent]
-		if m.Project != a.Project || m.Status != processing || m.Frame.Kind != "ask" {
-			return "", errStale
-		}
-		f.Kind = "reply"
-		f.Parent = parent
-		f.To = m.Frame.From
-		f.Expires = m.Frame.Expires
-		peer = m.Peer
-	} else {
-		peer, f.To, err = s.resolve(target)
-		if err != nil {
-			return "", err
-		}
+	f := Frame{ID: token(), From: a.Project, Text: text, File: file, Data: data}
+	peer, err := f.address(s, target, parent)
+	if err != nil {
+		return "", err
 	}
 	contact := s.Contacts[peer]
-	mode := contact.Mode(a.Project)
-	auto := parent != "" && (mode == "auto-reply" || mode == "auto") && file == ""
-	if !auto {
-		dest := "@" + contact.Name
-		if f.To != "" {
-			dest += "/" + f.To
-		}
-		decision, err := review("Send "+f.Kind+" to "+dest+" from "+a.Project+"?\n"+f.preview(), false)
-		if err != nil {
-			return "", err
-		}
-		if decision != "yes" {
-			return "", errors.New("send cancelled")
-		}
+	if err := f.reviewSend(contact, review); err != nil {
+		return "", err
 	}
 	err = a.Vault.Update(func(now *State) error {
-		c := now.Contacts[peer]
-		if c.Name != contact.Name || c.Mode(a.Project) != mode {
-			return errStale
-		}
-		if parent != "" {
-			p := now.Messages[parent]
-			if p.Status != processing || p.Peer != peer || p.Project != a.Project {
-				return errStale
-			}
-			now.finish(p)
-		}
-		return now.Queue(peer, f)
+		return now.commitSend(f, peer, contact)
 	})
 	if err != nil {
 		return "", err
 	}
 	return f.ID, nil
 }
+
+// A reply always inherits the original question's peer, project and expiry.
+func (f *Frame) address(s *State, target, parent string) (string, error) {
+	if parent == "" {
+		peer, project, err := s.resolve(target)
+		f.Kind = "ask"
+		f.To = project
+		f.Expires = time.Now().Add(s.TTL).Unix()
+		return peer, err
+	}
+	m := s.Messages[parent]
+	if m.Project != f.From || m.Status != processing || m.Frame.Kind != "ask" {
+		return "", errStale
+	}
+	f.Kind = "reply"
+	f.Parent = parent
+	f.To = m.Frame.From
+	f.Expires = m.Frame.Expires
+	return m.Peer, nil
+}
+
+func (f Frame) reviewSend(contact Contact, review Review) error {
+	mode := contact.Mode(f.From)
+	if f.Kind == "reply" && f.File == "" && (mode == "auto-reply" || mode == "auto") {
+		return nil
+	}
+	dest := "@" + contact.Name
+	if f.To != "" {
+		dest += "/" + f.To
+	}
+	decision, err := review("Send "+f.Kind+" to "+dest+" from "+f.From+"?\n"+f.preview(), false)
+	if err != nil {
+		return err
+	}
+	if decision != "yes" {
+		return errors.New("send cancelled")
+	}
+	return nil
+}
+
+func (s *State) commitSend(f Frame, peer string, reviewed Contact) error {
+	c := s.Contacts[peer]
+	if c.Name != reviewed.Name || c.Mode(f.From) != reviewed.Mode(f.From) {
+		return errStale
+	}
+	if f.Parent != "" {
+		p := s.Messages[f.Parent]
+		if p.Status != processing || p.Peer != peer || p.Project != f.From {
+			return errStale
+		}
+		s.finish(p)
+	}
+	return s.Queue(peer, f)
+}
+
 func (s *State) Next(project string) Item {
 	var next Item
 	for _, m := range s.Messages {
@@ -146,94 +166,117 @@ func (s *State) Next(project string) Item {
 	}
 	return next
 }
+
 func (a Session) Inbox(review Review) (Incoming, error) {
-	var result Incoming
 	s, err := a.Vault.Load()
 	if err != nil {
-		return result, err
+		return Incoming{}, err
 	}
 	m := s.Next(a.Project)
 	if m.Status == "" {
 		return Incoming{Kind: "empty"}, nil
 	}
+	contact := s.Contacts[m.Peer]
+	decision, err := m.reviewRead(contact, review)
+	if err != nil {
+		return Incoming{}, err
+	}
+
+	// Never hold the vault lock while waiting for a person. Revalidate
+	// the selected item and approval policy inside the transaction.
+	var result Incoming
+	err = a.Vault.Update(func(now *State) error {
+		current := now.Messages[m.Frame.ID]
+		if current.Status != pending || current.Project != a.Project || current.Peer != m.Peer {
+			return errStale
+		}
+		if now.Contacts[m.Peer].Mode(a.Project) != contact.Mode(a.Project) {
+			return errStale
+		}
+		var applyErr error
+		result, applyErr = a.applyDecision(now, m, contact, decision)
+		return applyErr
+	})
+	if err != nil {
+		if result.SavedFile != "" {
+			_ = os.Remove(result.SavedFile)
+		}
+		return Incoming{}, err
+	}
+	return result, nil
+}
+
+func (f Frame) canRoute() bool { return f.To == "" && f.Kind == "ask" }
+
+func (m Item) reviewRead(c Contact, review Review) (string, error) {
 	f := m.Frame
-	c := s.Contacts[m.Peer]
-	mode := c.Mode(a.Project)
-	route := f.To == "" && f.Kind == "ask"
+	if f.Kind == "join" {
+		return review("Pair with @"+f.From+"? Compare this device fingerprint through a trusted channel first:\n"+m.Peer, false)
+	}
+	mode := c.Mode(m.Project)
+	if f.File == "" && (mode == "auto-read" || mode == "auto") {
+		return "yes", nil
+	}
 	source := "@" + c.Name + "/" + f.From
-	prompt := "Share incoming " + f.Kind + " from " + source + " with the model in " + a.Project + "?\n" + f.preview()
+	prompt := "Share incoming " + f.Kind + " from " + source + " with the model in " + m.Project + "?\n" + f.preview()
 	if f.File != "" {
 		prompt = "Save the attached file under Received as well?\n" + prompt
 	}
-	if f.Kind == "join" {
-		prompt = "Pair with @" + f.From + "? Compare this device fingerprint through a trusted channel first:\n" + m.Peer
-	}
-	decision := "yes"
-	if f.Kind == "join" || f.File != "" || (mode != "auto-read" && mode != "auto") {
-		decision, err = review(prompt, route)
-		if err != nil {
-			return result, err
-		}
-	}
-	var saved string
-	err = a.Vault.Update(func(now *State) error {
-		current := now.Messages[f.ID]
-		if current.Status != pending || current.Project != a.Project || current.Peer != m.Peer || now.Contacts[m.Peer].Mode(a.Project) != mode {
-			return errStale
-		}
-		if route && strings.HasPrefix(decision, "route ") {
-			project := strings.TrimPrefix(decision, "route ")
-			if !ValidLabel(project) {
-				return errors.New("expected route PROJECT")
-			}
-			current.Project = project
-			now.Messages[f.ID] = current
-			result.Kind = "routed"
-			return nil
-		}
-		if decision != "yes" && decision != "no" {
-			return errors.New("review cancelled")
-		}
-		if decision == "no" {
-			now.finish(m)
-			result.Kind = "declined"
-			if f.Kind == "ask" {
-				return now.Queue(m.Peer, Frame{Kind: "decline", ID: token(), Parent: f.ID, From: a.Project, To: f.From, Text: "Declined", Expires: f.Expires})
-			}
-			return nil
-		}
-		if f.Kind == "join" {
-			if alias, _ := now.Lookup(f.From); alias != "" || now.Contacts[m.Peer].Name != "" {
-				return errors.New("contact already exists")
-			}
-			now.Contacts[m.Peer] = Contact{Name: f.From}
-			now.finish(m)
-			result = Incoming{Kind: "paired", From: f.From}
-			return nil
-		}
-		if now.Contacts[m.Peer].Name != c.Name {
-			return errStale
-		}
-		saved, err = a.Vault.save(f)
-		if err != nil {
-			return err
-		}
-		result = Incoming{Kind: f.Kind, From: source, ID: f.ID, Text: f.Text, SavedFile: saved}
+	return review(prompt, f.canRoute())
+}
+
+func (a Session) applyDecision(s *State, m Item, c Contact, decision string) (Incoming, error) {
+	f := m.Frame
+	switch decision {
+	case "yes":
+		return a.accept(s, m, c)
+	case "no":
+		s.finish(m)
 		if f.Kind == "ask" {
-			m.Status = processing
-			m.Frame.Data = nil
-			now.Messages[f.ID] = m
-		} else {
-			now.finish(m)
-			result.ID = f.Parent
+			decline := Frame{Kind: "decline", ID: token(), Parent: f.ID, From: a.Project, To: f.From, Text: "Declined", Expires: f.Expires}
+			if err := s.Queue(m.Peer, decline); err != nil {
+				return Incoming{}, err
+			}
 		}
-		return nil
-	})
+		return Incoming{Kind: "declined"}, nil
+	}
+	project, route := strings.CutPrefix(decision, "route ")
+	if !route || !f.canRoute() {
+		return Incoming{}, errors.New("review cancelled")
+	}
+	if !ValidLabel(project) {
+		return Incoming{}, errors.New("expected route PROJECT")
+	}
+	m.Project = project
+	s.Messages[f.ID] = m
+	return Incoming{Kind: "routed"}, nil
+}
+
+func (a Session) accept(s *State, m Item, c Contact) (Incoming, error) {
+	f := m.Frame
+	if f.Kind == "join" {
+		if alias, _ := s.Lookup(f.From); alias != "" || s.Contacts[m.Peer].Name != "" {
+			return Incoming{}, errors.New("contact already exists")
+		}
+		s.Contacts[m.Peer] = Contact{Name: f.From}
+		s.finish(m)
+		return Incoming{Kind: "paired", From: f.From}, nil
+	}
+	if s.Contacts[m.Peer].Name != c.Name {
+		return Incoming{}, errStale
+	}
+	saved, err := a.Vault.save(f)
 	if err != nil {
-		if saved != "" {
-			_ = os.Remove(saved)
-		}
 		return Incoming{}, err
+	}
+	result := Incoming{Kind: f.Kind, From: "@" + c.Name + "/" + f.From, ID: f.ID, Text: f.Text, SavedFile: saved}
+	if f.Kind == "ask" {
+		m.Status = processing
+		m.Frame.Data = nil
+		s.Messages[f.ID] = m
+	} else {
+		s.finish(m)
+		result.ID = f.Parent
 	}
 	return result, nil
 }
