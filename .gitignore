@@ -424,3 +424,13 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# LANA2A local builds and state
+/bin/
+/dist/
+/lana2a
+/lana2a.exe
+*.test
+*.prof
+coverage.out
+*.vault
