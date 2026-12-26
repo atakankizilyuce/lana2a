@@ -39,7 +39,7 @@ func setup(t *testing.T, name string) *endpoint {
 }
 func connect(t *testing.T, e *endpoint, decisions chan string) *mcp.ClientSession {
 	t.Helper()
-	client := mcp.NewClient(&mcp.Implementation{Name: "reviewer", Version: "1"}, &mcp.ClientOptions{ElicitationHandler: func(ctx context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+	return connectWithOptions(t, e, &mcp.ClientOptions{ElicitationHandler: func(ctx context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
 		if !strings.Contains(r.Params.Message, "LANA2A") {
 			t.Error("missing review preview")
 		}
@@ -51,6 +51,10 @@ func connect(t *testing.T, e *endpoint, decisions chan string) *mcp.ClientSessio
 			return &mcp.ElicitResult{Action: "cancel"}, nil
 		}
 	}})
+}
+func connectWithOptions(t *testing.T, e *endpoint, opts *mcp.ClientOptions) *mcp.ClientSession {
+	t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: "reviewer", Version: "1"}, opts)
 	serverSide, clientSide := mcp.NewInMemoryTransports()
 	srv, err := e.server("test").Connect(t.Context(), serverSide, nil)
 	must(t, err)

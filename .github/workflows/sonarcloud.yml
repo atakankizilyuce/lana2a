@@ -39,10 +39,17 @@ jobs:
             us|au) echo "region_arg=-Dsonar.region=$REGION" >> "$GITHUB_ENV" ;;
             *) echo "::error::Invalid SONAR_REGION"; exit 1 ;;
           esac
+      # Keep the coverage format aligned with native CI when the builder image changes.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
       - name: Include real multicast and TLS paths in coverage on an isolated LAN
         run: |
           docker compose build test
-          docker compose run --rm -T test sh -ec '
+          docker compose run --rm -T -v "$(go env GOROOT):/usr/local/go:ro" test sh -ec '
+            go version >&2
             go test -count=1 -coverpkg=./... -covermode=atomic -coverprofile=/tmp/coverage.out ./... >&2
             go tool cover -func=/tmp/coverage.out >&2
             cat /tmp/coverage.out
@@ -93,7 +100,7 @@ jobs:
         run: |
           url='https://sonarcloud.io/api/measures/component'
           project='atakankizilyuce_lana2a'
-          metrics='coverage,duplicated_lines_density,bugs,vulnerabilities,code_smells,security_hotspots'
+          metrics='coverage,lines_to_cover,uncovered_lines,duplicated_lines_density,bugs,vulnerabilities,code_smells,security_hotspots'
           if curl -fsS --max-time 15 --get "$url" --data-urlencode "component=$project" \
             --data-urlencode "metricKeys=$metrics" | jq -er '
               .component.measures | select(length > 0) | sort_by(.metric)[] |
