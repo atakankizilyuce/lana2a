@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 
@@ -100,22 +101,12 @@ func installCodex(path, exe string) error {
 			return err
 		}
 	}
-	options, err := toml.Marshal(map[string]any{
-		"command":  exe,
-		"args":     []string{"mcp", "codex"},
-		"env_vars": []string{"HOME", "PATH", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "APPDATA", "USERPROFILE"},
-	})
+	candidate, err := codexConfig(orig, exe)
 	if err != nil {
-		return err
-	}
-	block := append([]byte("\n[mcp_servers.lana2a]\n"), options...)
-	if bytes.Contains(orig, block) {
-		return nil
-	}
-	candidate := append(bytes.Clone(orig), block...)
-	var cfg map[string]any
-	if err := toml.Unmarshal(candidate, &cfg); err != nil {
 		return fmt.Errorf("cannot add lana2a to %s; check existing server configuration: %w", path, err)
+	}
+	if bytes.Equal(orig, candidate) {
+		return nil
 	}
 	f, err := os.CreateTemp(dir, "lana2a-*.toml")
 	if err != nil {
@@ -135,4 +126,33 @@ func installCodex(path, exe string) error {
 		return errors.New("Codex configuration changed during install; try again")
 	}
 	return os.Rename(f.Name(), path)
+}
+
+func codexConfig(orig []byte, exe string) ([]byte, error) {
+	// Codex rewrites the TOML when another server changes. Compare the full
+	// parsed entry, including extra options that could change how it runs.
+	server := map[string]any{
+		"command":  exe,
+		"args":     []any{"mcp", "codex"},
+		"env_vars": []any{"HOME", "PATH", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "APPDATA", "USERPROFILE"},
+	}
+	var existing map[string]any
+	if err := toml.Unmarshal(orig, &existing); err != nil {
+		return nil, err
+	}
+	servers, _ := existing["mcp_servers"].(map[string]any)
+	if reflect.DeepEqual(servers["lana2a"], server) {
+		return orig, nil
+	}
+	options, err := toml.Marshal(server)
+	if err != nil {
+		return nil, err
+	}
+	block := append([]byte("\n[mcp_servers.lana2a]\n"), options...)
+	candidate := append(bytes.Clone(orig), block...)
+	var cfg map[string]any
+	if err := toml.Unmarshal(candidate, &cfg); err != nil {
+		return nil, err
+	}
+	return candidate, nil
 }
