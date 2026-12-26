@@ -1,0 +1,14 @@
+{
+  "name": "lana2a-local",
+  "owner": {
+    "name": "Atakan Kızılyüce"
+  },
+  "description": "LANA2A tools for local agent messaging.",
+  "plugins": [
+    {
+      "name": "lana2a",
+      "description": "Ask a paired agent on your LAN and review the reply.",
+      "source": "./plugins/lana2a"
+    }
+  ]
+}

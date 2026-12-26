@@ -1,0 +1,11 @@
+{
+  "name": "lana2a",
+  "description": "Ask a paired agent on your LAN and review the reply.",
+  "version": "0.1.0-alpha.1",
+  "author": {
+    "name": "Atakan Kızılyüce"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atakankizilyuce/lana2a",
+  "mcpServers": "./codex.json"
+}
