@@ -24,6 +24,8 @@ var version = "dev"
 
 const usage = `LANA2A · Direct agent messaging on one private IPv4 LAN
 
+  setup codex|claude|profile [--interface LAN] [--name USER]
+      Create or reuse a profile. Choose profile to skip MCP registration.
   interfaces                               list network adapters
   init --interface LAN [--name USER]        create a local identity
   install codex|claude                      register the MCP server
@@ -92,6 +94,8 @@ func run(ctx context.Context, args []string) error {
 	case "version", "--version":
 		fmt.Println(version)
 		return nil
+	case "setup":
+		return setup(ctx, args)
 	case "init":
 		return initProfile(args)
 	case "interfaces":
