@@ -27,6 +27,7 @@ var label = regexp.MustCompile(`^[A-Za-z0-9._-]{1,40}$`)
 // requests containing private information. Addr must be a numeric IPv4:port.
 type Peer struct {
 	ID, Name, Project, Addr string
+	certificate             string // DER from the signed beacon, excluded from JSON.
 }
 
 // ID is the lowercase SHA-256 fingerprint of a raw Ed25519 public key.
@@ -36,7 +37,7 @@ func ID(key ed25519.PublicKey) string {
 }
 
 type Node struct {
-	ctx       context.Context
+	done      <-chan struct{}
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
 	stop      sync.Once
@@ -90,12 +91,12 @@ func Start(ctx context.Context, iface string, key ed25519.PrivateKey, name, proj
 
 	ctx, cancel := context.WithCancel(ctx)
 	n := &Node{
-		ctx: ctx, cancel: cancel, ifIndex: ifi.Index, prefix: prefix, listener: listener, discovery: udp,
+		done: ctx.Done(), cancel: cancel, ifIndex: ifi.Index, prefix: prefix, listener: listener, discovery: udp,
 		key: key, cert: cert, handler: handler, peers: make(map[Peer]time.Time),
-		self: Peer{ID: ID(key.Public().(ed25519.PublicKey)), Name: name, Project: project, Addr: listener.Addr().String()},
+		self: Peer{ID: ID(key.Public().(ed25519.PublicKey)), Name: name, Project: project, Addr: listener.Addr().String(), certificate: string(cert.Certificate[0])},
 	}
-	n.wg.Go(n.serve)
-	n.wg.Go(n.receive)
+	n.wg.Go(func() { n.serve(ctx) })
+	n.wg.Go(func() { n.receive(ctx) })
 	n.wg.Go(n.advertise)
 	context.AfterFunc(ctx, n.shutdown)
 	return n, nil
@@ -130,16 +131,15 @@ func localPrefix(ifi *net.Interface) (netip.Prefix, error) {
 // Check the entire configured network. For example 10.1.2.3/7 has a
 // private base address but its prefix also includes public addresses.
 func privateSubnet(p netip.Prefix) bool {
-	for _, network := range []netip.Prefix{
-		netip.MustParsePrefix("10.0.0.0/8"),
-		netip.MustParsePrefix("172.16.0.0/12"),
-		netip.MustParsePrefix("192.168.0.0/16"),
-	} {
-		if p.Bits() >= network.Bits() && network.Contains(p.Addr()) {
-			return true
-		}
+	if !p.IsValid() || !p.Addr().Is4() {
+		return false
 	}
-	return false
+	first := p.Masked().Addr()
+	last := first.As4()
+	for i, mask := range net.CIDRMask(p.Bits(), 32) {
+		last[i] |= ^mask
+	}
+	return first.IsPrivate() && netip.AddrFrom4(last).IsPrivate()
 }
 
 func (n *Node) onLAN(addr netip.Addr) bool {
