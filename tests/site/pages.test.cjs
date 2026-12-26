@@ -46,6 +46,18 @@ for (const [lang, prefix] of Object.entries(paths)) {
     }
   });
 
+  test('Control icons use scalable symbols for ' + lang, () => {
+    const html = fs.readFileSync(path.join(root, prefix, 'index.html'), 'utf8');
+    const icons = [...html.matchAll(/<svg\b[^>]*>\s*<use href="#([^"]+)"/g)].map(match => match[1]);
+    for (const name of ['download', 'terminal', 'asterisk', 'exchange']) {
+      assert.ok(icons.includes(name), 'Missing control icon ' + name);
+    }
+    for (const name of new Set(icons)) {
+      assert.ok(html.includes('<symbol id="' + name + '" viewBox="0 0 24 24"'), name);
+    }
+    assert.doesNotMatch(html, /<svg(?![^>]*viewBox)[^>]*>\s*<path\b/);
+  });
+
   test('Demo and installer controls for ' + lang, () => {
     const html = fs.readFileSync(path.join(root, prefix, 'index.html'), 'utf8');
     const buttons = [...html.matchAll(/<button [^>]*value="([^"]+)"/g)].map(match => match[1]);
