@@ -239,3 +239,17 @@ func TestDeclineAndSessionClaim(t *testing.T) {
 		t.Fatal("duplicate session")
 	}
 }
+
+func TestProjectAliases(t *testing.T) {
+	a := session(t, "a", "api")
+	s := load(t, a)
+	dir := filepath.Join(t.TempDir(), "private-project")
+	project := s.Project(dir, "codex")
+	if strings.Contains(project, "private") || s.Project(dir, "codex") != project || project == s.Project(dir, "claude") {
+		t.Fatal("unexpected discovery name")
+	}
+	check(t, s.SetProject(dir, "public"))
+	if s.Project(dir, "codex") != "public" || s.SetProject("elsewhere", "PUBLIC") == nil || s.SetProject(dir, "../x") == nil {
+		t.Fatal("alias validation failed")
+	}
+}

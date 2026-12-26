@@ -38,6 +38,7 @@ type State struct {
 	TTL             time.Duration
 	Key             ed25519.PrivateKey
 	Contacts        map[string]Contact // certificate fingerprint -> local alias
+	Projects        map[string]string
 	Messages        map[string]Item
 	Invite          string
 	InviteUntil     int64
