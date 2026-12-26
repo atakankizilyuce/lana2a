@@ -1,0 +1,61 @@
+name: SonarQube Cloud
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: >-
+      ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
+          (github.event_name != 'pull_request' ||
+           (github.event.pull_request.head.repo.full_name == github.repository &&
+            github.event.pull_request.user.login != 'dependabot[bot]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate cloud identifiers and credentials
+        env:
+          ORG: ${{ vars.SONAR_ORGANIZATION }}
+          PROJECT: ${{ vars.SONAR_PROJECT_KEY }}
+          REGION: ${{ vars.SONAR_REGION || 'eu' }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          [[ -n "$SONAR_TOKEN" ]] || { echo "::error::Missing SONAR_TOKEN"; exit 1; }
+          [[ "$ORG" =~ ^[a-zA-Z0-9_.-]+$ && "$PROJECT" =~ ^[a-zA-Z0-9_.:-]+$ ]]
+          case "$REGION" in
+            eu) echo "region_arg=" >> "$GITHUB_ENV" ;;
+            us|au) echo "region_arg=-Dsonar.region=$REGION" >> "$GITHUB_ENV" ;;
+            *) echo "::error::Invalid SONAR_REGION"; exit 1 ;;
+          esac
+      - name: Include real multicast and TLS paths in coverage on an isolated LAN
+        run: |
+          docker compose build test
+          docker compose run --rm -T test sh -ec '
+            go test -count=1 -covermode=atomic -coverprofile=/tmp/coverage.out ./... >&2
+            go tool cover -func=/tmp/coverage.out >&2
+            cat /tmp/coverage.out
+          ' > coverage.out
+          head -n 1 coverage.out | grep -Fx "mode: atomic"
+      - name: Analyze and wait for the quality gate
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            ${{ env.region_arg }}
