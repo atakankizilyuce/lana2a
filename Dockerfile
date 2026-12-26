@@ -1,5 +1,5 @@
 # Go 1.26 on Alpine, pinned to the multi-platform image digest.
-FROM golang@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS source
+FROM golang@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=secret,id=go_ca \
