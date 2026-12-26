@@ -2,7 +2,7 @@
 
 Run LANA2A on the computer that hosts your client. The client launches a local stdio MCP process. Keep the executable at a stable absolute path and [initialize the profile](../README.md) in your normal desktop login first. The same OS account must have access to the unlocked keyring.
 
-Installation registers LANA2A at **user scope**. Each new session can advertise its project name on the selected LAN. The default name comes from the MCP process's working directory. If that directory name cannot be used, the client name is used instead. Check the actual project in the `peers` tool. To change the advertised name, append a fixed project label after the client in the MCP server arguments, for example `["mcp", "codex", "api"]`.
+Installation registers LANA2A at **user scope**. Each new session can advertise its project name on the selected LAN. By default LANA2A advertises the client name and an opaque identifier derived from the working directory and a local secret. Run `lana2a project api` in your directory before opening a session to publish a friendly alias. Check the actual project in the `peers` tool. To change the advertised name, append a fixed project label after the client in the MCP server arguments, for example `["mcp", "codex", "api"]`.
 
 ## Codex CLI
 

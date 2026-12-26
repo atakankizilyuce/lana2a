@@ -27,6 +27,7 @@ const usage = `LANA2A · Direct agent messaging on one private IPv4 LAN
   interfaces                               list network adapters
   init --interface LAN [--name USER]        create a local identity
   install codex|claude                      register the MCP server
+  project ALIAS                            name this directory for future sessions
   invite                                   generate a single-use 10 minute invite
   pair ALIAS                               paste an invite on stdin
   status                                   show local profile and queue metadata
@@ -113,7 +114,7 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("choose codex or claude")
 		}
 		return bridge.Install(args[0])
-	case "mcp", "pair", "policy", "interface", "ttl", "forget", "status", "invite":
+	case "mcp", "project", "pair", "policy", "interface", "ttl", "forget", "status", "invite":
 	default:
 		return errors.New("unknown command, see lana2a help")
 	}
@@ -142,6 +143,15 @@ func run(ctx context.Context, args []string) error {
 			}
 		}
 		return nil
+	case "project":
+		if len(args) != 1 {
+			return errors.New("provide a public alias for this project")
+		}
+		dir, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		return v.Update(func(s *app.State) error { return s.SetProject(dir, args[0]) })
 	case "invite":
 		var link string
 		if err := v.Update(func(s *app.State) error { link = s.InviteLink(); return nil }); err != nil {
@@ -194,10 +204,11 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		base := filepath.Base(dir)
-		if !app.ValidLabel(base) {
-			base = args[0]
+		state, err := v.Load()
+		if err != nil {
+			return err
 		}
+		base := state.Project(dir, args[0])
 		if len(args) == 2 {
 			base = args[1]
 		}
