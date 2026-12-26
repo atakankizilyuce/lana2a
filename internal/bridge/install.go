@@ -141,7 +141,10 @@ func codexConfig(orig []byte, exe string) ([]byte, error) {
 		return nil, err
 	}
 	servers, _ := existing["mcp_servers"].(map[string]any)
-	if reflect.DeepEqual(servers["lana2a"], server) {
+	if entry, exists := servers["lana2a"]; exists {
+		if !reflect.DeepEqual(entry, server) {
+			return nil, errors.New("existing Codex server conflicts with this installation")
+		}
 		return orig, nil
 	}
 	options, err := toml.Marshal(server)

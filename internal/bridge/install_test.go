@@ -59,6 +59,7 @@ env_vars = ["HOME", "PATH", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", 
 		{"different arguments", strings.Replace(rewritten, `"codex"`, `"claude"`, 1), false},
 		{"missing variable", strings.Replace(rewritten, `"HOME", `, "", 1), false},
 		{"disabled", rewritten + "enabled = false\n", false},
+		{"implicit server table", "[mcp_servers.lana2a.env]\nEXTRA = 'unexpected'\n", false},
 		{"invalid", rewritten + "[broken", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
