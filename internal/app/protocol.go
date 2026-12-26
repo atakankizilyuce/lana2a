@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-
 	"regexp"
 	"strings"
 	"time"
@@ -134,32 +133,39 @@ func validText(text string) bool {
 	return true
 }
 func (f Frame) validate(project string, now int64) error {
-	if !idFormat.MatchString(f.ID) || !ValidLabel(f.From) || (f.To != "" && f.To != project) || f.Expires <= now || f.Expires > now+int64(MaxTTL/time.Second)+60 {
+	if !idFormat.MatchString(f.ID) || !ValidLabel(f.From) || (f.To != "" && f.To != project) {
 		return errInvalid
 	}
-	if (f.File == "" && len(f.Data) > 0) || (f.File != "" && (!safeFile(f.File) || len(f.Data) > maxFile)) {
+	if f.Expires <= now || f.Expires > now+int64(MaxTTL/time.Second)+60 {
 		return errInvalid
 	}
-	switch f.Kind {
-	case "join":
-		if f.Text != f.ID || f.Expires > now+660 || f.Parent != "" || f.File != "" || f.To != "" {
-			return errInvalid
-		}
-	case "ask":
-		if f.Parent != "" || !validText(f.Text) {
-			return errInvalid
-		}
-	case "reply", "decline":
-		if !idFormat.MatchString(f.Parent) || f.To == "" || !validText(f.Text) {
-			return errInvalid
-		}
-		if f.Kind == "decline" && (f.Text != "Declined" || f.File != "") {
-			return errInvalid
-		}
-	default:
+	if !f.validAttachment() || !f.validPayload(now) {
 		return errInvalid
 	}
 	return nil
+}
+
+func (f Frame) validAttachment() bool {
+	if f.File == "" {
+		return len(f.Data) == 0
+	}
+	return safeFile(f.File) && len(f.Data) <= maxFile
+}
+
+func (f Frame) validPayload(now int64) bool {
+	switch f.Kind {
+	case "join":
+		return f.Text == f.ID && f.Expires <= now+660 && f.Parent == "" && f.File == "" && f.To == ""
+	case "ask":
+		return f.Parent == "" && validText(f.Text)
+	case "reply", "decline":
+		if f.Kind == "decline" && (f.Text != "Declined" || f.File != "") {
+			return false
+		}
+		return idFormat.MatchString(f.Parent) && f.To != "" && validText(f.Text)
+	default:
+		return false
+	}
 }
 
 // Receive is invoked only after mutual TLS. Peer identity always comes from
@@ -174,48 +180,74 @@ func (a Session) Receive(peer string, data []byte) ([]byte, error) {
 	}
 	result := "ok"
 	err := a.Vault.Update(func(s *State) error {
-		if peer == s.ID() {
-			return errInvalid
-		}
-		c, known := s.Contacts[peer]
-
-		if f.Kind != "join" && (!known || c.Token != "") {
-			return errInvalid
-		}
-		if prev, exists := s.Messages[f.ID]; exists {
-			if prev.Status == queued || prev.Status == delivered || prev.Peer != peer || prev.Frame.Kind != f.Kind || prev.Frame.Expires != f.Expires {
-				return errInvalid
-			}
-			if f.Kind == "join" && !(prev.Status == done && known && c.Token == "") {
-				result = "pending"
-			}
-			return nil
-		}
-		if f.Kind == "join" {
-			if known || s.Invite == "" || subtle.ConstantTimeCompare([]byte(f.Text), []byte(s.Invite)) != 1 {
-				return errInvalid
-			}
-			if alias, _ := s.Lookup(f.From); alias != "" {
-				return errors.New("alias conflict")
-			}
-			s.Invite = ""
-			f.Text = ""
-			result = "pending"
-		} else if f.Parent != "" {
-			parent, ok := s.Messages[f.Parent]
-			if !ok || parent.Peer != peer || parent.Frame.Kind != "ask" || (parent.Status != delivered && parent.Status != queued) || parent.Project != f.To || (parent.Frame.To != "" && parent.Frame.To != f.From) || f.Expires != parent.Frame.Expires {
-				return errInvalid
-			}
-			s.finish(parent)
-		}
-		if len(s.Messages) >= 1024 {
-			return errors.New("queue capacity reached")
-		}
-		s.Messages[f.ID] = Item{f, peer, a.Project, pending}
-		return nil
+		var err error
+		result, err = s.receive(peer, a.Project, f)
+		return err
 	})
 	return []byte(result), err
 }
+
+func (s *State) receive(peer, project string, f Frame) (string, error) {
+	c, known := s.Contacts[peer]
+	paired := known && c.Token == ""
+	if peer == s.ID() || (f.Kind != "join" && !paired) {
+		return "ok", errInvalid
+	}
+	if prev, exists := s.Messages[f.ID]; exists {
+		return prev.replayAck(peer, f, paired)
+	}
+	result := "ok"
+	if f.Kind == "join" {
+		if err := s.consumeInvite(f, known); err != nil {
+			return result, err
+		}
+		f.Text = ""
+		result = pending
+	} else if f.Parent != "" {
+		parent := s.Messages[f.Parent]
+		if !parent.acceptsReply(peer, f) {
+			return result, errInvalid
+		}
+		s.finish(parent)
+	}
+	if len(s.Messages) >= 1024 {
+		return result, errors.New("queue capacity reached")
+	}
+	s.Messages[f.ID] = Item{f, peer, project, pending}
+	return result, nil
+}
+
+func (s *State) consumeInvite(f Frame, known bool) error {
+	if known || s.Invite == "" || subtle.ConstantTimeCompare([]byte(f.Text), []byte(s.Invite)) != 1 {
+		return errInvalid
+	}
+	if alias, _ := s.Lookup(f.From); alias != "" {
+		return errors.New("alias conflict")
+	}
+	s.Invite = ""
+	return nil
+}
+
+// A lost acknowledgement can cause redelivery. Only acknowledge an invitation
+// as complete after the recipient has approved the contact.
+func (m Item) replayAck(peer string, f Frame, paired bool) (string, error) {
+	if m.Status == queued || m.Status == delivered || m.Peer != peer || m.Frame.Kind != f.Kind || m.Frame.Expires != f.Expires {
+		return "ok", errInvalid
+	}
+	if f.Kind == "join" && !(m.Status == done && paired) {
+		return pending, nil
+	}
+	return "ok", nil
+}
+
+func (m Item) acceptsReply(peer string, f Frame) bool {
+	if m.Status != delivered && m.Status != queued {
+		return false
+	}
+	return m.Peer == peer && m.Frame.Kind == "ask" && m.Project == f.To &&
+		(m.Frame.To == "" || m.Frame.To == f.From) && m.Frame.Expires == f.Expires
+}
+
 func (s *State) finish(m Item) {
 	m.Frame.Text = ""
 	m.Frame.Data = nil
@@ -239,69 +271,96 @@ func (a Session) Flush(ctx context.Context, t Transport) error {
 		return err
 	}
 	peers := t.Peers()
-	send := func(id string, f Frame) bool {
-		for _, p := range peers {
-			if p.ID != id || (f.To != "" && p.Project != f.To) {
-				continue
-			}
-			raw, _ := json.Marshal(f)
-			ack, err := t.Do(ctx, p, raw)
-			return err == nil && string(ack) == "ok"
-		}
-		return false
-	}
-	for id, c := range s.Contacts {
-		if c.Token == "" {
-			continue
-		}
-		// The random invitation is the stable join id. The receiver erases
-		// the secret from the text before offering it for human approval.
-		f := Frame{ID: c.Token, Kind: "join", Text: c.Token, From: s.Name, Expires: c.Until}
-		if send(id, f) {
-			err = a.Vault.Update(func(current *State) error {
-				if current.Contacts[id].Token == c.Token {
-					c.Token = ""
-					c.Until = 0
-					current.Contacts[id] = c
-				}
-				return nil
-			})
-			if err != nil {
-				return err
-			}
-		}
+	if err := a.flushInvites(ctx, t, peers, s); err != nil {
+		return err
 	}
 	for key, m := range s.Messages {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if m.Status != queued || !hasRoute(peers, m) {
-			continue
-		}
-		// A revocation may race a slow network request for a previous item.
-		latest, err := a.Vault.Load()
-		if err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if latest.Messages[key].Status != queued {
+		if m.Status != queued {
 			continue
 		}
-		if send(m.Peer, m.Frame) {
-			err = a.Vault.Update(func(current *State) error {
-				if current.Messages[key].Status == queued {
-					m.Status = delivered
-					m.Frame.Text = ""
-					m.Frame.Data = nil
-					current.Messages[key] = m
-				}
-				return nil
-			})
-			if err != nil {
+		if p, ok := routeFor(peers, m.Peer, m.Frame.To); ok {
+			if err := a.sendQueued(ctx, t, p, key); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+func (a Session) flushInvites(ctx context.Context, t Transport, peers []lan.Peer, s *State) error {
+	for id, c := range s.Contacts {
+		if c.Token == "" {
+			continue
+		}
+		if p, ok := routeFor(peers, id, ""); ok {
+			if err := a.sendInvite(ctx, t, p, s.Name, c); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func routeFor(peers []lan.Peer, id, project string) (lan.Peer, bool) {
+	for _, p := range peers {
+		if p.ID == id && (project == "" || p.Project == project) {
+			return p, true
+		}
+	}
+	return lan.Peer{}, false
+}
+
+func send(ctx context.Context, t Transport, p lan.Peer, f Frame) bool {
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return false
+	}
+	ack, err := t.Do(ctx, p, raw)
+	return err == nil && string(ack) == "ok"
+}
+
+func (a Session) sendInvite(ctx context.Context, t Transport, p lan.Peer, name string, c Contact) error {
+	// The random invitation is the stable join id. The receiver erases
+	// the secret from the text before offering it for human approval.
+	f := Frame{ID: c.Token, Kind: "join", Text: c.Token, From: name, Expires: c.Until}
+	if !send(ctx, t, p, f) {
+		return nil
+	}
+	return a.Vault.Update(func(current *State) error {
+		if current.Contacts[p.ID].Token == c.Token {
+			c.Token = ""
+			c.Until = 0
+			current.Contacts[p.ID] = c
+		}
+		return nil
+	})
+}
+
+func (a Session) sendQueued(ctx context.Context, t Transport, p lan.Peer, key string) error {
+	// A revocation may race a slow network request for a previous item.
+	latest, err := a.Vault.Load()
+	if err != nil {
+		return err
+	}
+	m := latest.Messages[key]
+	if m.Status != queued || m.Peer != p.ID || (m.Frame.To != "" && m.Frame.To != p.Project) {
+		return nil
+	}
+	if !send(ctx, t, p, m.Frame) {
+		return nil
+	}
+	return a.Vault.Update(func(current *State) error {
+		if current.Messages[key].Status == queued {
+			m.Status = delivered
+			m.Frame.Text = ""
+			m.Frame.Data = nil
+			current.Messages[key] = m
+		}
+		return nil
+	})
 }
 
 func (s *State) Queue(peer string, f Frame) error {
@@ -316,13 +375,4 @@ func (s *State) Queue(peer string, f Frame) error {
 	}
 	s.Messages[f.ID] = Item{f, peer, f.From, queued}
 	return nil
-}
-
-func hasRoute(peers []lan.Peer, m Item) bool {
-	for _, p := range peers {
-		if p.ID == m.Peer && (m.Frame.To == "" || m.Frame.To == p.Project) {
-			return true
-		}
-	}
-	return false
 }

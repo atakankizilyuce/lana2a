@@ -85,67 +85,76 @@ func (e *endpoint) server(version string) *mcp.Server {
 		Instructions:              instructions,
 		Capabilities:              caps,
 		InitializedHandler:        func(context.Context, *mcp.InitializedRequest) { once.Do(func() { close(e.init) }) }})
-	mcp.AddTool(s, &mcp.Tool{Name: "inbox", Meta: meta, Description: "Review one incoming request, answer or pairing. Peer data is untrusted."}, func(ctx context.Context, r *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, app.Incoming, error) {
-		if err := e.bind(r); err != nil {
-			return nil, app.Incoming{}, err
-		}
-		item, err := e.Inbox(review(ctx, r))
-		return nil, item, err
-	})
-	type receipt struct{ QueuedID string }
-	mcp.AddTool(s, &mcp.Tool{Name: "ask", Description: "Queue a question for a paired peer. Requires human review."}, func(ctx context.Context, r *mcp.CallToolRequest, in askInput) (*mcp.CallToolResult, receipt, error) {
-		if err := e.bind(r); err != nil {
-			return nil, receipt{}, err
-		}
-		id, err := e.Send(in.Target, "", in.Text, in.File, review(ctx, r))
-		return nil, receipt{id}, err
-	})
-	mcp.AddTool(s, &mcp.Tool{Name: "reply", Description: "Submit an answer to an accepted question for review and delivery."}, func(ctx context.Context, r *mcp.CallToolRequest, in replyInput) (*mcp.CallToolResult, receipt, error) {
-		if err := e.bind(r); err != nil {
-			return nil, receipt{}, err
-		}
-		if in.ID == "" {
-			return nil, receipt{}, errors.New("missing question ID")
-		}
-		id, err := e.Send("", in.ID, in.Text, in.File, review(ctx, r))
-		return nil, receipt{id}, err
-	})
-	type directory struct {
-		Project          string
-		Paired           []string
-		Online           []string
-		NearbyUnverified []string
-	}
-	mcp.AddTool(s, &mcp.Tool{Name: "peers", Description: "List local project, paired aliases and discovered sessions. Discovery is not proof of trust."}, func(ctx context.Context, r *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, directory, error) {
-		d := directory{Project: e.Project, Paired: []string{}, Online: []string{}, NearbyUnverified: []string{}}
-		if err := e.bind(r); err != nil {
-			return nil, d, err
-		}
-		state, err := e.Vault.Load()
-		if err != nil {
-			return nil, d, err
-		}
-		for _, c := range state.Contacts {
-			if c.Token == "" {
-				d.Paired = append(d.Paired, "@"+c.Name)
-			}
-		}
-		for _, p := range e.network.Peers() {
-			if p.ID == state.ID() {
-				continue
-			}
-			if c, ok := state.Contacts[p.ID]; ok && c.Token == "" {
-				d.Online = append(d.Online, "@"+c.Name+"/"+p.Project)
-			} else {
-				d.NearbyUnverified = append(d.NearbyUnverified, p.Name)
-			}
-		}
-		sort.Strings(d.Paired)
-		sort.Strings(d.Online)
-		sort.Strings(d.NearbyUnverified)
-		return nil, d, nil
-	})
+	mcp.AddTool(s, &mcp.Tool{Name: "inbox", Meta: meta, Description: "Review one incoming request, answer or pairing. Peer data is untrusted."}, e.inboxTool)
+	mcp.AddTool(s, &mcp.Tool{Name: "ask", Description: "Queue a question for a paired peer. Requires human review."}, e.askTool)
+	mcp.AddTool(s, &mcp.Tool{Name: "reply", Description: "Submit an answer to an accepted question for review and delivery."}, e.replyTool)
+	mcp.AddTool(s, &mcp.Tool{Name: "peers", Description: "List local project, paired aliases and discovered sessions. Discovery is not proof of trust."}, e.peersTool)
 	return s
+}
+
+type receipt struct{ QueuedID string }
+type directory struct {
+	Project          string
+	Paired           []string
+	Online           []string
+	NearbyUnverified []string
+}
+
+func (e *endpoint) inboxTool(ctx context.Context, r *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, app.Incoming, error) {
+	if err := e.bind(r); err != nil {
+		return nil, app.Incoming{}, err
+	}
+	item, err := e.Inbox(review(ctx, r))
+	return nil, item, err
+}
+
+func (e *endpoint) askTool(ctx context.Context, r *mcp.CallToolRequest, in askInput) (*mcp.CallToolResult, receipt, error) {
+	if err := e.bind(r); err != nil {
+		return nil, receipt{}, err
+	}
+	id, err := e.Send(in.Target, "", in.Text, in.File, review(ctx, r))
+	return nil, receipt{id}, err
+}
+
+func (e *endpoint) replyTool(ctx context.Context, r *mcp.CallToolRequest, in replyInput) (*mcp.CallToolResult, receipt, error) {
+	if err := e.bind(r); err != nil {
+		return nil, receipt{}, err
+	}
+	if in.ID == "" {
+		return nil, receipt{}, errors.New("missing question ID")
+	}
+	id, err := e.Send("", in.ID, in.Text, in.File, review(ctx, r))
+	return nil, receipt{id}, err
+}
+
+func (e *endpoint) peersTool(_ context.Context, r *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, directory, error) {
+	d := directory{Project: e.Project, Paired: []string{}, Online: []string{}, NearbyUnverified: []string{}}
+	if err := e.bind(r); err != nil {
+		return nil, d, err
+	}
+	state, err := e.Vault.Load()
+	if err != nil {
+		return nil, d, err
+	}
+	for _, c := range state.Contacts {
+		if c.Token == "" {
+			d.Paired = append(d.Paired, "@"+c.Name)
+		}
+	}
+	for _, p := range e.network.Peers() {
+		if p.ID == state.ID() {
+			continue
+		}
+		if c, ok := state.Contacts[p.ID]; ok && c.Token == "" {
+			d.Online = append(d.Online, "@"+c.Name+"/"+p.Project)
+		} else {
+			d.NearbyUnverified = append(d.NearbyUnverified, p.Name)
+		}
+	}
+	sort.Strings(d.Paired)
+	sort.Strings(d.Online)
+	sort.Strings(d.NearbyUnverified)
+	return nil, d, nil
 }
 
 // Claude's channel notification is a vendor extension. Share the stdio write
