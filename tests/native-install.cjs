@@ -60,6 +60,8 @@ function useTemporaryKeychain() {
     console.log('Provisioning the test key in the isolated macOS keychain.');
     security('add-generic-password', '-s', 'lana2a', '-a', 'profile-v1',
       '-T', '/usr/bin/security', '-w', randomBytes(32).toString('hex'), chain);
+    console.log('Checking noninteractive access to the disposable test key.');
+    security('find-generic-password', '-s', 'lana2a', '-wa', 'profile-v1');
     return restore;
   } catch (error) {
     restore();
