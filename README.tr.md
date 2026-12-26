@@ -4,17 +4,28 @@
 
 **Terminalinden çıkmadan ekip arkadaşının yapay zekâ asistanına soru sor.** Codex CLI ve Claude Code, özel bir yerel ağ üzerinden doğrudan soru, kod parçacığı ve dosya paylaşabilir. Varsayılan ayarlarda herkes kendi modelinin okuyacağı ve göndereceği içeriği onaylar.
 
-[![main dalında CI](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
-[![main dalında SonarQube Cloud](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
-[![Son kararlı sürüm](https://img.shields.io/github/v/release/atakankizilyuce/lana2a?label=stable&sort=semver)](https://github.com/atakankizilyuce/lana2a/releases)
+[![Testler · main][ci-badge]](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
+[![Kod analizi · main][sonarcloud-badge]](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
+[![Son kararlı sürüm][stable-badge]](https://github.com/atakankizilyuce/lana2a/releases)
 [![Go sürümü](https://img.shields.io/github/go-mod/go-version/atakankizilyuce/lana2a/main?label=Go)](go.mod)
-[![Lisans](https://img.shields.io/github/license/atakankizilyuce/lana2a)](LICENSE)
+[![Lisans](https://img.shields.io/github/license/atakankizilyuce/lana2a?label=Lisans)](LICENSE)
 
 ![Alice, Bob’un API projesindeki asistana süresi dolan bir sepeti soruyor. Bob, sorunun okunmasını ve yanıtın gönderilmesini onaylıyor. Alice, web projesinde HTTP 410 Gone yanıtını alıyor.](docs/readme/exchange.tr.svg)
 
 [Kurulum](#kurulum) · [Cihazları eşleştir](#cihazları-eşleştir) · [Soru gönder](#soru-gönder) · [Sorun giderme](#sorun-giderme) · [Terminal komutları](#terminal-komutları)
 
 > **[v0.1.0-alpha.1](VERSION) · Deneysel sürüm.** Önce örnek verilerle dene. LANA2A mesajları iki bilgisayar arasında şifreler. İstemcin, onayladığın içeriği buluttaki bir modele gönderebilir veya günlüklerinde saklayabilir. Şirket verilerini paylaşmadan önce [güvenlik kılavuzunu](SECURITY.md) oku.
+
+## LANA2A ile neler yapabilirsin?
+
+| İhtiyacın | Asistanından isteyebileceğin bir işlem |
+| --- | --- |
+| Ekip arkadaşına ulaşmak | “LANA2A ile çevrimiçi olan kişileri ve açık projelerini listele.” |
+| Belirli bir projeye soru sormak | “`@bob/api` adresine ödeme isteğinde hangi alanların zorunlu olduğunu sor.” |
+| Örnek dosya paylaşmak | “`Share` klasörüne koyduğum `example.json` dosyasını soruma ekle.” |
+| Bekleyen yanıtları görmek | “LANA2A gelen kutumu kontrol et.” |
+
+Karşı taraf çevrimdışıysa soru bilgisayarında şifreli olarak bekler. Varsayılan süre 24 saattir. Süre dolmadan iki oturum da açık olduğunda teslimat yeniden denenir.
 
 ## Başlamadan önce
 
@@ -230,3 +241,7 @@ Compose, yalıtılmış bir ağda cihaz keşfini, TLS bağlantısını, iki MCP 
 [Kurulum ve kaldırma](docs/install.md) · [İstemci uyumluluğu](docs/clients.md) · [Katkı ve sürümler](CONTRIBUTING.md) · [Değişiklikler](CHANGELOG.md) · [SonarQube Cloud](https://sonarcloud.io/project/overview?id=atakankizilyuce_lana2a) · [Analiz kurulumu](docs/sonarcloud.md) · [Güvenlik açığı bildirimi](SECURITY.md)
 
 [Apache Lisansı 2.0](LICENSE) · [Lisans bildirimleri](NOTICE) · İlk geliştirici Atakan Kızılyüce. Projenizde geliştiricinin adına yer vermeniz memnuniyetle karşılanır.
+
+[ci-badge]: https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fgithub.com%2Fatakankizilyuce%2Flana2a%2Factions%2Fworkflows%2Fci.yml%2Fbadge.svg%3Fbranch%3Dmain&query=concat%28substring%28%27ge%C3%A7ti%27%2C1%2C5%2Acontains%28%2F%2A%2F%2A%5B1%5D%2C%27passing%27%29%29%2Csubstring%28%27ba%C5%9Far%C4%B1s%C4%B1z%27%2C1%2C9%2Acontains%28%2F%2A%2F%2A%5B1%5D%2C%27failing%27%29%29%2Csubstring%28%27bekleniyor%27%2C1%2C10%2Anot%28contains%28%2F%2A%2F%2A%5B1%5D%2C%27passing%27%29+or+contains%28%2F%2A%2F%2A%5B1%5D%2C%27failing%27%29%29%29%29&label=Testler&color=2450bf
+[sonarcloud-badge]: https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fgithub.com%2Fatakankizilyuce%2Flana2a%2Factions%2Fworkflows%2Fsonarcloud.yml%2Fbadge.svg%3Fbranch%3Dmain&query=concat%28substring%28%27ge%C3%A7ti%27%2C1%2C5%2Acontains%28%2F%2A%2F%2A%5B1%5D%2C%27passing%27%29%29%2Csubstring%28%27ba%C5%9Far%C4%B1s%C4%B1z%27%2C1%2C9%2Acontains%28%2F%2A%2F%2A%5B1%5D%2C%27failing%27%29%29%2Csubstring%28%27bekleniyor%27%2C1%2C10%2Anot%28contains%28%2F%2A%2F%2A%5B1%5D%2C%27passing%27%29+or+contains%28%2F%2A%2F%2A%5B1%5D%2C%27failing%27%29%29%29%29&label=Kod+analizi&color=2450bf
+[stable-badge]: https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fimg.shields.io%2Fgithub%2Fv%2Frelease%2Fatakankizilyuce%2Flana2a%3Flabel%3Dstable%26sort%3Dsemver&query=concat%28substring%28%27hen%C3%BCz+yok%27%2C1%2C10%2Anot%28starts-with%28%2F%2A%2F%2A%5B1%5D%2C%27stable%3A+v%27%29%29%29%2Csubstring%28substring-after%28%2F%2A%2F%2A%5B1%5D%2C%27%3A+%27%29%2C1%2C60%2Astarts-with%28%2F%2A%2F%2A%5B1%5D%2C%27stable%3A+v%27%29%29%29&label=Kararl%C4%B1+s%C3%BCr%C3%BCm&color=545b67

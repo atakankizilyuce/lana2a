@@ -6,7 +6,7 @@
 
 [![CI on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
 [![SonarQube Cloud on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
-[![Latest stable release](https://img.shields.io/github/v/release/atakankizilyuce/lana2a?label=stable&sort=semver)](https://github.com/atakankizilyuce/lana2a/releases)
+[![Latest stable release][stable-badge]](https://github.com/atakankizilyuce/lana2a/releases)
 [![Go version](https://img.shields.io/github/go-mod/go-version/atakankizilyuce/lana2a/main?label=Go)](go.mod)
 [![License](https://img.shields.io/github/license/atakankizilyuce/lana2a)](LICENSE)
 
@@ -15,6 +15,17 @@
 [Install](#install) · [Pair two computers](#pair-two-computers) · [Try a question](#try-a-question) · [Troubleshooting](#troubleshooting) · [CLI reference](#cli-reference)
 
 > **[v0.1.0-alpha.1](VERSION) · Experimental.** Try the walkthrough with sample data. Messages are encrypted between peers. Your client may send approved content to a cloud model or keep it in logs. Read the [security guidance](SECURITY.md) before sharing company data.
+
+## What can I do with LANA2A?
+
+| Goal | Example prompt for your agent |
+| --- | --- |
+| Find a teammate | “Use LANA2A to list online contacts and their active projects.” |
+| Ask about a specific project | “Ask `@bob/api` which fields are required in a checkout request.” |
+| Share a sample file | “Attach `example.json` from my `Share` folder to the question.” |
+| Check for replies | “Check my LANA2A inbox.” |
+
+If the recipient is offline, the question waits in your encrypted local queue for 24 hours by default. Delivery retries while both sessions are online before the deadline.
 
 ## Before you start
 
@@ -230,3 +241,5 @@ Compose tests discovery, TLS, two MCP clients, approval and reply on an isolated
 [Installation and removal](docs/install.md) · [Client compatibility](docs/clients.md) · [Contributing and releases](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [SonarQube Cloud](https://sonarcloud.io/project/overview?id=atakankizilyuce_lana2a) · [Analysis setup](docs/sonarcloud.md) · [Report a vulnerability](SECURITY.md)
 
 [Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · Originally developed by Atakan Kızılyüce. Visible credit is appreciated.
+
+[stable-badge]: https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fimg.shields.io%2Fgithub%2Fv%2Frelease%2Fatakankizilyuce%2Flana2a%3Flabel%3Dstable%26sort%3Dsemver&query=concat%28substring%28%27none+yet%27%2C1%2C10%2Anot%28starts-with%28%2F%2A%2F%2A%5B1%5D%2C%27stable%3A+v%27%29%29%29%2Csubstring%28substring-after%28%2F%2A%2F%2A%5B1%5D%2C%27%3A+%27%29%2C1%2C60%2Astarts-with%28%2F%2A%2F%2A%5B1%5D%2C%27stable%3A+v%27%29%29%29&label=Stable+release&color=545b67
