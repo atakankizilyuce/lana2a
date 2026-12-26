@@ -71,8 +71,10 @@ jobs:
           query=()
           if [[ -n "$PR_NUMBER" ]]; then query+=(--data-urlencode "pullRequest=$PR_NUMBER"); fi
           sonar_report() {
-            curl -fsS --max-time 15 --get "https://sonarcloud.io/api/$1" \
-              --data-urlencode "$2=$project" "${query[@]}" "${@:3}"
+            local endpoint="$1" key="$2"
+            shift 2
+            curl -fsS --max-time 15 --get "https://sonarcloud.io/api/$endpoint" \
+              --data-urlencode "$key=$project" "${query[@]}" "$@"
           }
           sonar_report qualitygates/project_status projectKey | jq -c '
             .projectStatus | {status}, (.conditions[] |
