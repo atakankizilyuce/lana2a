@@ -95,7 +95,8 @@
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-    <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5V17"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7m10-1h9"/></symbol>
+    <symbol id="asterisk" viewBox="0 0 24 24"><path d="M12 1v22M1 12h22M2.5 6l19 12M6 2.5l12 19M2.5 18l19-12M6 21.5l12-19"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
@@ -111,7 +112,7 @@
         <a lang="en" hreflang="en" href="./" aria-label="English" aria-current="page">EN</a>
         <a lang="tr" hreflang="tr" href="./tr/" aria-label="Türkçe">TR</a>
       </span>
-      <a class="github" href="https://github.com/atakankizilyuce/lana2a"><svg><use href="#github"/></svg>GitHub<svg><use href="#out"/></svg></a>
+      <a class="github" href="https://github.com/atakankizilyuce/lana2a"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
     </nav>
   </header>
   <main id="main" class="wrap">
@@ -120,8 +121,8 @@
         <h1>Local messaging<br>for AI agents<span>.</span></h1>
         <p>Connect two Codex CLI sessions, two Claude Code sessions, or one of each. Ask a teammate’s agent a question over your LAN. Messages are end-to-end encrypted, and you approve what gets shared.</p>
         <div class="actions">
-          <a class="primary" href="#setup">Install LANA2A <svg><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
-          <button class="try" hidden><svg><use href="#play"/></svg>Try the demo</button>
+          <a class="primary" href="#setup">Install LANA2A <svg aria-hidden="true"><use href="#download"/></svg></a>
+          <button class="try" hidden><svg aria-hidden="true"><use href="#play"/></svg>Try the demo</button>
         </div>
       </div>
       <div id="example" hidden>
@@ -172,7 +173,7 @@
             <button type="button" value="codex-claude" aria-pressed="true" aria-label="Codex CLI ↔ Claude Code">Codex ↔ Claude</button>
             <button type="button" value="claude-claude" aria-pressed="false" aria-label="Claude Code ↔ Claude Code">Claude ↔ Claude</button>
           </div>
-          <button type="button" class="toggle" aria-label="Pause animation" hidden><svg><use href="#pause"/></svg></button>
+          <button type="button" class="toggle" aria-label="Pause animation" hidden><svg aria-hidden="true"><use href="#pause"/></svg></button>
         </figcaption>
       </figure>
     </section>
@@ -180,21 +181,21 @@
       <div class="lead">
         <h2 id="setup-title">Get started</h2>
         <p>Choose a client and run its command on each computer. You’ll need Node.js 22+, npm and an unlocked system keyring.</p>
-        <a href="https://github.com/atakankizilyuce/lana2a/blob/main/docs/install.md">Full installation guide <svg><use href="#out"/></svg></a>
+        <a href="https://github.com/atakankizilyuce/lana2a/blob/main/docs/install.md">Full installation guide <svg aria-hidden="true"><use href="#out"/></svg></a>
       </div>
       <div class="instructions">
         <div class="clients" role="group" aria-label="Choose your client" hidden>
-          <button value="codex" aria-pressed="true"><svg><path d="m3 5 7 7-7 7m10-1h9"/></svg>Codex CLI</button>
-          <button value="claude" aria-pressed="false"><svg><path d="M12 1v22M1 12h22M2.5 6l19 12M6 2.5l12 19M2.5 18l19-12M6 21.5l12-19"/></svg>Claude Code</button>
+          <button value="codex" aria-pressed="true"><svg aria-hidden="true"><use href="#terminal"/></svg>Codex CLI</button>
+          <button value="claude" aria-pressed="false"><svg aria-hidden="true"><use href="#asterisk"/></svg>Claude Code</button>
         </div>
         <noscript>For Claude Code, replace the final word “codex” with “claude”.</noscript>
         <div class="code">
           <span aria-hidden="true">$</span>
           <code>npx https://codeload.github.com/<wbr>atakankizilyuce/<wbr>lana2a/tar.gz/<wbr>refs/heads/main <strong>codex</strong></code>
-          <button type="button" class="copy" aria-label="Copy install command" hidden><svg><use href="#copy"/></svg></button>
+          <button type="button" class="copy" aria-label="Copy install command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
         </div>
         <span role="status" class="sr"></span>
-        <p>Choose a trusted network, restart your client, then <a href="https://github.com/atakankizilyuce/lana2a#pair-two-computers">pair the computers <svg><use href="#out"/></svg></a></p>
+        <p>Choose a trusted network, restart your client, then <a href="https://github.com/atakankizilyuce/lana2a#pair-two-computers">pair the computers <svg aria-hidden="true"><use href="#out"/></svg></a></p>
       </div>
     </section>
     <details>
