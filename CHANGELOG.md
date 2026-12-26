@@ -7,5 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org/). A version in the rep
 ## [v0.1.0-alpha.1] - In development
 
 - Initial LAN messaging and human approval workflow for coding agents.
+- Signed discovery certificates, standard TLS server checks and pinned Ed25519 peer identities. Update both peers together when testing earlier development builds.
+- English and Turkish guides with an animated example and a CLI screenshot.
 - Native CLI builds for Linux, macOS and Windows.
 - Isolated Compose tests and checksummed release archives with GitHub build provenance.

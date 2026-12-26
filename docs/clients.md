@@ -24,7 +24,9 @@ The socket and queue path were exercised against Codex CLI 0.172.0-alpha.2 on Li
 
 ## Claude Code
 
-Register the MCP server once. Claude Code decides whether a custom channel can wake a session. Review [Anthropic's channel requirements](https://code.claude.com/docs/en/channels-reference) and your organization's policies before opting in.
+Register the MCP server once. The installer checks `~/.local/bin/claude` (on Windows, `~/.local/bin/claude.exe`) and the Unix installation directories `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`. For a custom installation, set `LANA2A_CLAUDE_BIN` to the full path of a trusted executable before registration. For example, in PowerShell use `$env:LANA2A_CLAUDE_BIN = 'C:\Tools\Claude\claude.exe'`. The installer ignores the current directory and PATH when selecting the executable.
+
+Claude Code decides whether a custom channel can wake a session. Review [Anthropic's channel requirements](https://code.claude.com/docs/en/channels-reference) and your organization's policies before opting in.
 
 ```sh
 lana2a install claude
