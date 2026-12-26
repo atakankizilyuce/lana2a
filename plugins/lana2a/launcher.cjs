@@ -50,7 +50,7 @@ function manifest(client) {
   return { mcpServers: { lana2a: server } };
 }
 
-module.exports = manifest;
+module.exports = { manifest, launch };
 if (require.main === module) {
   for (const client of ['codex', 'claude']) {
     const file = path.join(__dirname, client + '.json');
