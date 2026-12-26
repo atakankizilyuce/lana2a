@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { createInterface } = require('node:readline/promises');
 const { pipeline } = require('node:stream/promises');
 
@@ -43,7 +43,9 @@ function localGo(env) {
   for (const dir of env.PATH.split(path.delimiter).filter(Boolean)) {
     const exe = path.join(dir, 'go' + suffix);
     if (!fs.existsSync(exe)) continue;
-    const version = execFileSync(exe, ['version'], { env, cwd: root, encoding: 'utf8' });
+    const probe = spawnSync(exe, ['version'], { env, cwd: root, encoding: 'utf8', timeout: 5000 });
+    if (probe.status !== 0) continue;
+    const version = probe.stdout;
     const match = /^go version go1\.(\d+)\b/.exec(version);
     if (match && Number(match[1]) >= 26) return exe;
   }

@@ -25,6 +25,8 @@ test('filters project shim directories and inherited Go build overrides', async 
   assert.equal(env.GOFLAGS, '');
   assert.equal(env.GOROOT, '');
   assert.equal(env.GOTOOLCHAIN, 'local');
+  // A different program named go must not prevent the fallback.
+  fs.mkdirSync(path.join(dir, process.platform === 'win32' ? 'go.exe' : 'go'));
   if (!process.stdin.isTTY) await assert.rejects(toolchain(dir, env), /Install Go/);
 });
 
