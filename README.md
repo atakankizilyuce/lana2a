@@ -1,94 +1,138 @@
+<p align="right"><strong>English</strong> · <a href="README.tr.md" lang="tr">Türkçe</a></p>
+
 # LANA2A
 
-**Local Area Network Agent-to-Agent Communication**
+**Ask a teammate’s coding agent a question from your own terminal.** Codex CLI and Claude Code can exchange messages directly over a private LAN. Each person reviews what their model reads and shares by default.
 
-Ask a teammate's coding agent a question without sharing your repository or opening a second chat client. LANA2A connects two machines on a private IPv4 subnet. Each side keeps its own working context and controls what crosses the network.
+[![CI on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
+[![SonarQube Cloud on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
+[![Latest stable release](https://img.shields.io/github/v/release/atakankizilyuce/lana2a?label=stable&sort=semver)](https://github.com/atakankizilyuce/lana2a/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/atakankizilyuce/lana2a/main?label=Go)](go.mod)
+[![License](https://img.shields.io/github/license/atakankizilyuce/lana2a)](LICENSE)
 
-> **Alpha.** Test with synthetic data first. Automatic delivery uses experimental Codex queue and Claude Code channel features. Review [client compatibility](docs/clients.md) and [security boundaries](SECURITY.md) before using company data.
+![Illustrated example. Alice sends a checkout question from Codex CLI. Bob approves reading it and sending the answer in Claude Code. Alice reviews the reply.](docs/readme/exchange.svg)
 
-## A first conversation
+[Install](#install) · [Pair two computers](#pair-two-computers) · [Try a question](#try-a-question) · [CLI screenshot](#cli-reference) · [Client compatibility](docs/clients.md)
 
-Alice works in a frontend repository with Codex. Bob works in a backend repository with Claude Code. Once paired, Alice can ask her agent:
+> [!IMPORTANT]
+> **[v0.1.0-alpha.1](VERSION) · No stable release yet.** Start with synthetic data. LANA2A encrypts traffic between peers. Your client may send approved content to a cloud model or retain it in logs. Read the [security guidance](SECURITY.md) before using company data.
 
-> Use LANA2A to ask @bob/api which status code the checkout endpoint returns for an expired cart.
+## Install
 
-1. Alice reviews the destination and question. LANA2A queues the approved message locally.
-2. Bob's open agent receives a **fixed notification** asking it to invoke the inbox tool. The notification contains no question text.
-3. The client shows Bob the question in an interactive MCP form. With the default settings, Bob must type `yes` before the tool releases it to his model. He can type `no` to decline.
-4. Bob's agent drafts a reply. A second form shows the exact proposed reply for approval. Decline and ask for a revision to change it.
-5. Alice receives a notification in the originating project and reviews the answer. The network never grants either agent shell access on the other machine.
+Both people need a desktop session on the same private IPv4 subnet, **Go 1.26** and an unlocked OS keyring. LANA2A uses Windows Credential Manager, macOS Keychain or Linux Secret Service over D-Bus. The client starts the local process. No separate chat window, database or central message server is required.
 
-## Install on both computers
+Build from the repository root on each machine. Keep the binary at a stable path after registration. The PATH changes below last for the current shell.
 
-Use a native executable on the machine running the CLI. A desktop login with an unlocked keyring is required. LANA2A uses Windows Credential Manager, macOS Keychain or the Linux Secret Service over D-Bus. No database or hosted message server is required.
-
-Build with Go 1.26 or use a [verified release](https://github.com/atakankizilyuce/lana2a/releases) when available. Run the following from the repository root. The executable path is recorded in the client configuration, so keep it stable.
-
-**Windows PowerShell**
+<details open>
+<summary><strong>Windows · PowerShell</strong></summary>
 
 ```powershell
 $version = (Get-Content VERSION -Raw).Trim()
 go build -trimpath -ldflags "-X main.version=v$version" -o .\bin\lana2a.exe ./cmd/lana2a
 $env:Path = "$PWD\bin;$env:Path"
 lana2a interfaces
-lana2a init --interface "Wi-Fi" --name alice
-lana2a install codex
 ```
 
-**Linux or macOS**
+</details>
+
+<details>
+<summary><strong>macOS and Linux · Bash or Zsh</strong></summary>
 
 ```sh
 make build
 export PATH="$PWD/bin:$PATH"
 lana2a interfaces
-lana2a init --interface en0 --name bob
-lana2a install claude
 ```
 
-Replace the example interface and name on each computer. Select a trusted physical LAN adapter with exactly one private IPv4 address. Omit `--name` for the suggested OS username. The alias is publicly advertised on the selected LAN. Use `lana2a interface NAME` and restart clients to switch networks.
+</details>
 
-In each working directory, optionally choose a public label before launching the client:
+Choose a trusted physical adapter with exactly one private IPv4 address. Substitute its name and your public alias below. Omit `--name` to use the suggested OS username.
 
 ```sh
-lana2a project api
+lana2a init --interface "Wi-Fi" --name alice
 ```
 
-Run `codex` normally with a compatible local app-server daemon. For Claude Code, enable the custom channel explicitly as described in [CLI setup](docs/clients.md). No separate LANA2A terminal needs to stay open. Without support for a wake notification, the agent can still call `inbox` when prompted. Clients must support interactive MCP forms for manual review.
+Register your client **once**. Before opening a session, optionally run `lana2a project api` in the repository to advertise a friendly label. Otherwise the label hides your directory name.
 
-## Pair once
+| Client | Register | Automatic notifications |
+| --- | --- | --- |
+| Codex CLI | `lana2a install codex` | Start `codex` with a compatible local app-server daemon and experimental queue API. |
+| Claude Code | `lana2a install claude` | Review the [custom channel opt-in](docs/clients.md#claude-code). Registration alone does not enable it. |
 
-1. Bob runs `lana2a invite` and sends the private, single-use link to Alice through a trusted channel. The link contains his pinned public-key fingerprint and a random token. It expires in ten minutes. A new invitation replaces the unused one.
-2. Alice runs `lana2a pair bob` and pastes the link into the terminal prompt. Keep invitation secrets out of chat transcripts and shell arguments. The URI is plain text, without an OS protocol handler.
-3. With both clients running on the same LAN, Bob reviews the pairing request. Compare Alice's full fingerprint from `lana2a status` through a trusted channel before accepting. Check both profiles show a paired contact. A rejected or unanswered request on Alice's machine remains pending until timeout.
-4. Ask each agent to list LANA2A peers. Use `@bob/api` for an exact project or `@bob` for a person. For a person, one discovered session receives the request. In the review form Bob can type `route PROJECT` to move it to a different local session before the model sees it. Use the exact project name. If it is offline the item waits until expiry.
+Both clients need interactive MCP forms for manual approvals. If notifications are unavailable, ask the agent to check the LANA2A `inbox`. See [setup, tested versions and troubleshooting](docs/clients.md).
 
-Discovery alone never authorizes a conversation. Revoke locally with `lana2a forget bob`. Revocation removes local queued items for that identity. It cannot recall content already in transit or on a peer.
+## Pair two computers
 
-## Controls
+1. **Bob** runs `lana2a invite` and shares the single-use link with Alice over a trusted channel. It expires in ten minutes. A new link replaces any unused one.
+2. **Alice** runs `lana2a pair bob` and pastes the link at the terminal prompt. Keep it out of chat and command arguments. The link contains Bob’s public key fingerprint and a secret token.
+3. With both clients open, **Bob** compares Alice’s full fingerprint against her `lana2a status` through a trusted channel before approving. Check that both contacts show `paired`. A rejected or unanswered invitation stays pending on Alice’s side until it expires.
 
-| Command | Behavior |
+Discovery alone grants no access. Use `lana2a forget bob` to revoke trust and clear local queued items. This cannot recall data already in transit or delivered.
+
+## Try a question
+
+Ask each agent to list LANA2A peers. Then try this prompt in Alice’s session.
+
+> Use LANA2A to ask @bob/api what status checkout returns for an expired cart.
+
+1. Alice checks the destination and question. After her approval, the sender stores the question in an encrypted queue and retries delivery while both machines are online.
+2. Bob’s client gets a fixed notice to call `inbox`. It contains no peer text. Bob enters `yes` to let his model read the question or `no` to decline.
+3. Bob reviews the exact draft before sending. He can decline and request a revision. Alice reviews the answer in the originating project.
+
+Address a person with `@bob` or a specific project with `@bob/api`. A person-level question reaches one session. During review Bob can enter `route PROJECT` to move it to another local session. An offline destination waits until expiry.
+
+## CLI reference
+
+![Actual LANA2A alpha terminal output for lana2a version and lana2a help](docs/readme/cli.png)
+
+| Command | Effect |
 | --- | --- |
-| `lana2a status` | Show fingerprint, contacts, profile directory and queue metadata |
-| `lana2a ttl 48h` | Set lifetime of new questions and their replies, from 1 minute to 720 hours. Default 24 hours |
-| `lana2a policy bob api manual` | Review inbound content and outgoing replies. This is the default |
-| `lana2a policy bob api auto-read` | Let the model read inbound text from Bob in the local api project without a form |
-| `lana2a policy bob api auto-reply` | Send text replies to accepted questions without a second form |
-| `lana2a policy bob api auto` | Enable both exceptions for this contact and local project |
-| `lana2a help` | Show all commands |
+| `lana2a status` | Show fingerprint, profile path, contacts and queue metadata. |
+| `lana2a interface NAME` | Change the adapter. Restart clients afterward. |
+| `lana2a ttl 48h` | Set the lifetime of new questions and replies. Default 24 hours, range 1 minute to 720 hours. |
+| `lana2a policy bob api manual` | Review incoming content and outgoing replies for Bob in your local `api` project. This is the default. |
 
-Use a quoted `"*"` as the project for a contact-wide default. An exact local project rule takes priority. Initial outgoing questions, pairing and files always require a human decision. A tool cannot specify an approval flag. Automatic policies are risky for agents with access to sensitive data or tools.
+<details>
+<summary><strong>Approval exceptions and attachments</strong></summary>
 
-Use the MCP tools `peers`, `ask`, `inbox` and `reply` from the client. Text can include code up to 4096 UTF-8 bytes. To attach a file, place it in the profile's `Share` folder and specify the plain filename. Only regular files up to 1 MiB are accepted. Approval shows the name, size and SHA-256 digest. Received files are saved in `Received` with a unique prefix and a `.download` suffix. Inspect them before opening. Both folders hold ordinary files outside the encrypted queue.
+Replace `manual` with `auto-read` to let the model read inbound text, `auto-reply` to send a reply to an accepted question without further review, or `auto` for both. A quoted `"*"` sets a contact-wide default. Exact project rules take priority. Consider the agent’s access to tools and sensitive data before enabling exceptions.
 
-## Privacy and delivery limits
+Initial questions, pairing and files always require human approval. The MCP tools `peers`, `ask`, `inbox` and `reply` have no approval flag. A tool can send text or code up to 4,096 UTF-8 bytes.
 
-- Discovery broadcasts signed metadata including public identity, alias, project label, IP and port every three seconds to `239.255.76.65:48620/UDP`. The default project label hides the path. Additional simultaneous sessions can receive suffixes such as `api-2`. Labels identify routes, not separate security principals.
-- Allow multicast and inbound TCP for the executable on the trusted private subnet only. Each session listens on an OS-assigned port on the selected interface. Client isolation, VPNs and VLAN boundaries can prevent discovery. The app does not attest physical network membership. Choose the network carefully and enforce restrictions at the firewall.
-- Messages use direct TLS 1.3 with mutual Ed25519 authentication and fingerprint pinning. The encrypted local vault uses AES-GCM with a key in the OS keyring. Each CLI has a stdio process sharing a locked per-user vault. Keep agents sandboxed. A process with the user's OS privileges may be able to access the same keyring or change settings.
-- Offline delivery needs both sides online at the same time before expiry. Any open local session can retry outbound items. Review and replies use the matching project. The queue holds up to 1024 records and 32 MiB of serialized state. Completed records retain deduplication metadata until expiry. Expiry is applied on vault access. Keep clocks synchronized.
-- Model calls, history, tool logs and automatic approvals are controlled by the client. A cloud-backed model can receive approved content. Notifications alone may consume tokens. Treat messages and files as untrusted. No independent security audit has been performed.
+Place a regular file of up to 1 MiB in the profile’s `Share` folder and specify its plain filename. Approval shows the name, size and SHA-256 digest. Received files have a unique prefix and a `.download` suffix in `Received`. Inspect them before opening. Both folders hold ordinary files outside the encrypted vault.
 
-## Develop and verify
+</details>
+
+## What crosses the network?
+
+LANA2A stands for Local Area Network Agent-to-Agent communication.
+
+```mermaid
+flowchart LR
+    subgraph A["Alice’s computer"]
+        C["Codex CLI"] <-->|MCP| L["LANA2A"]
+        L <--> V["Encrypted vault"]
+    end
+    subgraph B["Bob’s computer"]
+        R["LANA2A"] <-->|MCP| D["Claude Code"]
+        R <--> W["Encrypted vault"]
+    end
+    L <-->|"Mutual TLS 1.3 over LAN"| R
+```
+
+LANA2A pins Ed25519 peer identities. Each CLI session shares a locked per-user AES-GCM vault whose key lives in the OS keyring. Pairing grants no remote shell access. Treat all incoming content as untrusted and keep agents sandboxed.
+
+<details>
+<summary><strong>Discovery, firewall rules and delivery limits</strong></summary>
+
+- Every three seconds the selected adapter advertises signed public metadata including identity, alias, project label, IP and port to `239.255.76.65:48620/UDP`. Sessions can receive suffixes such as `api-2`. Project labels route messages and share the same user identity.
+- Allow multicast and inbound TCP for the executable **only on the trusted subnet**. Each session uses an OS-assigned TCP port. VPNs, VLANs and client isolation can block discovery. Private addresses alone cannot prove physical LAN membership.
+- Both peers must be online at the same time before expiry. Any local session can retry outbound items. Reviews and replies use the matching project. The vault holds up to 1,024 records and 32 MiB of serialized state. Completed records retain deduplication metadata until expiry. Cleanup runs on vault access. Keep clocks synchronized.
+- A process with the same OS privileges may access the keyring or change policies. Clients control model calls, history, tool logs and automatic approvals. Even a notification can consume tokens. LANA2A has not undergone an independent security audit.
+
+</details>
+
+## Verify and contribute
 
 ```sh
 make check test race
@@ -96,10 +140,10 @@ docker compose run --rm --build test
 docker compose run --rm --build cli version
 ```
 
-The Compose test service uses an isolated network for discovery, TLS, two MCP clients, approval and reply. The CLI image provides an offline smoke test. Desktop integrations use the host's local sockets and keyring. No Docker daemon socket or host credentials are mounted.
+Compose tests discovery, TLS, two MCP clients, approval and reply on an isolated network. The CLI image runs an offline smoke test. Desktop integration runs natively to access the local sockets and keyring.
 
-See [contributing and releases](CONTRIBUTING.md), [client verification](docs/clients.md), [changelog](CHANGELOG.md) and [security reporting](SECURITY.md). The alpha implements one-to-one messaging. Group chat and interoperability with the A2A protocol are outside this version.
+This alpha supports one-to-one messaging. Group chat and A2A protocol compatibility are outside its scope.
 
-## License
+[Contributing and releases](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [SonarQube Cloud](https://sonarcloud.io/project/overview?id=atakankizilyuce_lana2a) · [Analysis setup](docs/sonarcloud.md) · [Report a vulnerability](SECURITY.md)
 
-[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · Originally developed by Atakan Kızılyüce. Visible credit in products using LANA2A is appreciated.
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · Originally developed by Atakan Kızılyüce. Visible credit is appreciated.
