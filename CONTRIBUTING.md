@@ -66,3 +66,5 @@ git worktree add -b fix/consent ../lana2a-consent HEAD
 Test and commit in each worktree. Merge the topic branches with `git merge --no-ff` on the integration branch, then repeat the full checks before opening the PR.
 
 For [SonarQube Cloud](docs/sonarcloud.md), configure the repository analysis secret. To measure coverage locally on an isolated private test adapter, set `LANA2A_TEST_INTERFACE` to its name and run `go test -coverpkg=./... -covermode=atomic -coverprofile=coverage.out ./...` followed by `go tool cover -func=coverage.out`. The opt-in tests broadcast synthetic identities. To check a compatible installed Codex daemon with an isolated temporary profile and no model credentials, run `LANA2A_CODEX_SMOKE=1 go test -count=1 -run '^TestCodexSmoke$' ./internal/bridge` in a POSIX shell.
+
+To verify pairing, consent, notifications, offline delivery and revocation through two real Codex CLI processes without cloud credentials, run the [two-peer lab](https://github.com/atakankizilyuce/lana2a/blob/main/tests/codex/README.md).
