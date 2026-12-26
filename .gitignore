@@ -425,6 +425,9 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# Track the Go release client.
+!/internal/release/
+
 # LANA2A local builds and state
 /bin/
 /dist/

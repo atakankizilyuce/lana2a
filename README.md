@@ -141,6 +141,10 @@ Run `lana2a project` with a label in your project folder, then start the client 
 
 The label hides your folder path. Without one, LANA2A generates an opaque identifier. Check `/mcp` for LANA2A in each client. Leave both sessions open and use a second terminal for pairing.
 
+### Update the installed executable
+
+The terminal installer above builds from `main`. It does not track stable releases automatically. Run `lana2a update --check` to look for a newer stable GitHub release. Close your clients, run `lana2a update` and confirm to install it. Use `lana2a rollback` to restore the previous executable offline. See [verification requirements and recovery](docs/install.md#update-and-rollback).
+
 ## Pair two computers
 
 1. **Bob** runs `lana2a invite` and sends the single-use link to Alice over a trusted private channel. It contains a secret, expires in ten minutes and replaces any unused link.

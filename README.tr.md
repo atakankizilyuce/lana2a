@@ -141,6 +141,10 @@ Proje klasöründe `lana2a project` komutuna bir etiket ver. Ardından istemciyi
 
 Etiket, klasör yolunu gizler. Etiket seçmezsen LANA2A klasör adını açığa çıkarmayan bir tanımlayıcı üretir. İki istemcide de `/mcp` ile LANA2A bağlantısını kontrol et. Oturumlar açık kalsın. Eşleştirme komutlarını ikinci bir terminalde çalıştır.
 
+### Kurulu programı güncelle
+
+Yukarıdaki kurulum komutu programı `main` dalından derler. Kararlı sürümleri otomatik olarak izlemez. GitHub’da daha yeni bir kararlı sürüm olup olmadığını `lana2a update --check` ile kontrol et. Kurulum için istemcilerini kapat, `lana2a update` komutunu çalıştır ve onay ver. Önceki programa çevrimdışı dönmek için `lana2a rollback` kullan. [Doğrulama gereksinimleri ve kurtarma adımları](docs/install.md#update-and-rollback) İngilizcedir.
+
 ## Cihazları eşleştir
 
 1. **Bob** kendi terminalinde `lana2a invite` çalıştırır ve tek kullanımlık bağlantıyı güvenilir bir özel kanaldan Alice’e iletir. Bağlantı gizli bir kod içerir ve on dakika geçerlidir. Yeni bir bağlantı, önceki kullanılmamış bağlantıyı geçersiz kılar.

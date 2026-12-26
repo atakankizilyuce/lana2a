@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -60,6 +60,12 @@ jobs:
           go build -trimpath -ldflags "-X main.version=$version" -o "$binary" ./cmd/lana2a
           "./$binary" version | grep -F -- "$version"
           sh scripts/notices.sh > "$RUNNER_TEMP/THIRD_PARTY.txt"
+      - name: Verify first install, native keyring and Codex registration
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        timeout-minutes: 5
+        env:
+          LANA2A_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: node tests/native-install.cjs
 
   docker:
     runs-on: ubuntu-latest
