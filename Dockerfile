@@ -1,4 +1,4 @@
-# Go 1.26 on Alpine, pinned to the multi-platform image digest.
+# The test and build stages share the same digest-pinned Go image.
 FROM golang@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS source
 WORKDIR /src
 COPY go.mod go.sum ./

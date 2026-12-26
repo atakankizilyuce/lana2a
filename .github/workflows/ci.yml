@@ -60,5 +60,7 @@ jobs:
           persist-credentials: false
       - run: docker compose config --quiet
       - run: docker compose run --rm --build -T test
+      - name: Report Docker builder OS and Go version
+        run: docker compose run --rm -T test sh -ec '. /etc/os-release; echo "$PRETTY_NAME"; go version'
       - shell: bash
         run: docker compose run --rm --build -T cli version | grep -F -- "v$(cat VERSION)"
