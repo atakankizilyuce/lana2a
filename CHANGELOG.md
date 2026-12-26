@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org/). A version in the rep
 
 ## [Unreleased]
 
+- Explicit stable release checks, verified updates and offline rollback for managed installations.
+- Windows and macOS installation checks for native keyring access and Codex registration across reinstalls.
 - Guided terminal installation and optional Codex CLI and Claude Code marketplace plugins.
 - Setup recognizes equivalent Codex registrations after client rewrites and refuses conflicting settings.
 - Temporary Go downloads honor HTTPS proxy settings on supported Node.js releases.

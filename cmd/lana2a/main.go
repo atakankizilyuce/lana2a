@@ -18,6 +18,8 @@ import (
 	"github.com/atakankizilyuce/lana2a/internal/agent"
 	"github.com/atakankizilyuce/lana2a/internal/app"
 	"github.com/atakankizilyuce/lana2a/internal/bridge"
+	"github.com/atakankizilyuce/lana2a/internal/managed"
+	"github.com/atakankizilyuce/lana2a/internal/release"
 )
 
 var version = "dev"
@@ -40,6 +42,8 @@ const usage = `LANA2A · Direct agent messaging on one private IPv4 LAN
       manual (default) | auto-read | auto-reply | auto
   forget ALIAS                             revoke peer and remove its messages
   mcp codex|claude [PROJECT]                run under a client
+  update [--check]                         check GitHub or install a stable release
+  rollback                                 restore the previous managed executable
   version                                  print build version`
 
 func main() {
@@ -94,6 +98,13 @@ func run(ctx context.Context, args []string) error {
 	case "version", "--version":
 		fmt.Println(version)
 		return nil
+	case "update", "rollback":
+		u := updater{
+			current: version, input: os.Stdin, output: os.Stdout,
+			latest: release.Latest, newer: release.Newer, download: release.Download,
+			check: managed.Check, apply: managed.Apply, rollback: managed.Rollback,
+		}
+		return u.run(ctx, cmd, args)
 	case "setup":
 		return setup(ctx, args)
 	case "init":

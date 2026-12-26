@@ -84,6 +84,21 @@ Setup installs `~/.lana2a/bin/lana2a` on macOS and Linux or `%USERPROFILE%\.lana
 
 Plugin startup uses Node on PATH with a fixed inline launcher. The launcher checks the installed path, preserves the project directory and starts `lana2a mcp codex` or `lana2a mcp claude` over stdio. It never downloads, builds or searches for a binary in the project. If you see an unsafe installation warning, check that the installation directories and executable are ordinary files or directories without symbolic links. On Unix they must belong to you and prohibit group and other writes. For a missing profile, run the profile setup again from your desktop login.
 
+## Update and rollback
+
+Normal client startup and LAN messaging make no update requests. The terminal installer builds the selected source revision, including any unreleased changes. Running it again can replace a stable version with a development build. To obtain the update commands on an older installation, first rerun the same setup route from a reviewed revision that contains them.
+
+Run these commands using the installed executable described above. Substitute its full path if the directory is missing from PATH.
+
+1. Run `lana2a version` and `lana2a update --check`. The check contacts the public GitHub Releases API for this repository. It makes no local changes and needs no account. If there is no stable release, wait for one to be published.
+2. For installation, use an authenticated [GitHub CLI](https://cli.github.com/) version 2.70.0 or later. Install it in `/usr/local/bin`, `/usr/bin`, Homebrew’s `/opt/homebrew/bin` on macOS or `C:\Program Files\GitHub CLI` on Windows. Check `gh auth status` in your terminal. Keep credentials private.
+3. Close all clients and launchers. Run `lana2a update`, check the proposed version and type `yes` to approve. Only a newer stable release for your platform can be installed. The updater verifies SHA-256, checks GitHub build attestations for both the manifest and archive against this repository’s release workflow and tag, and checks the archived version. It stops on verification errors.
+4. Run `lana2a version` and restart the clients. Registration, profile, pairings and messages stay in place. Update marketplace plugin metadata through your client separately.
+
+To undo a successful update, close the clients, run `lana2a rollback` and confirm. This swaps the current and previous executables offline after checking their local digests. It keeps one backup and does not roll back profile data. The local checksums detect damage and accidental changes. They cannot protect against someone with write access to both the binary and its marker.
+
+Both operations require a managed installation with its original checksum marker. Avoid simultaneous setup and updates. If a power loss interrupts replacement or a marker is missing or mismatched, stop using the affected executable. Restore from a verified backup or reinstall from a reviewed checkout into a clean binary directory. Keep the profile and OS keyring intact.
+
 ## Remove a registration
 
 Close active sessions, then use the matching commands. Your identity, pairings, files and installed executable remain on disk.
