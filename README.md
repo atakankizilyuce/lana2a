@@ -19,11 +19,30 @@
 
 ## Install
 
+Use Node.js 22+ with npm on each desktop. Unlock your OS keyring and connect both computers to the same private IPv4 subnet. In a trusted terminal directory, run **one** command for your client.
+
+**Codex CLI**
+
+```sh
+npx https://codeload.github.com/atakankizilyuce/lana2a/tar.gz/refs/heads/main codex
+```
+
+**Claude Code**
+
+```sh
+npx https://codeload.github.com/atakankizilyuce/lana2a/tar.gz/refs/heads/main claude
+```
+
+Choose the trusted network adapter, then reopen your client. It starts the MCP server automatically. Setup builds GitHub `main` locally and asks before downloading checksum-verified Go if needed. For a reviewed checkout, marketplace plugins or removal, see the [installation guide](docs/install.md). For the commands below, use `~/.lana2a/bin/lana2a` or `& "$HOME\.lana2a\bin\lana2a.exe"` in PowerShell if the binary is outside PATH.
+
+<details>
+<summary>Build and register manually with Go 1.26+</summary>
+
 Both people need a desktop session on the same private IPv4 subnet, **Go 1.26** and an unlocked OS keyring. LANA2A uses Windows Credential Manager, macOS Keychain or Linux Secret Service over D-Bus. The client starts the local process. No separate chat window, database or central message server is required.
 
 Build from the repository root on each machine. Keep the binary at a stable path after registration. The PATH changes below last for the current shell.
 
-<details open>
+<details>
 <summary><strong>Windows · PowerShell</strong></summary>
 
 ```powershell
@@ -53,6 +72,8 @@ lana2a init --interface "Wi-Fi" --name alice
 ```
 
 Register your client **once**. Before opening a session, optionally run `lana2a project api` in the repository to advertise a friendly label. Otherwise the label hides your directory name.
+
+</details>
 
 | Client | Register | Automatic notifications |
 | --- | --- | --- |
