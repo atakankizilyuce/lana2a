@@ -9,3 +9,7 @@ The repository uses CI-based analysis so the scanner can import Go coverage. Use
 5. Use the quality gate with your branch rules after confirming setup. The scanner waits for the result and fails the job on a failed gate. The workflow skips fork and Dependabot pull requests, and fails early if the analysis token is missing. Review untrusted changes before running workflows with secrets. Avoid pull_request_target for building external code.
 
 The coverage command runs real UDP multicast and mTLS integration tests on Docker's internal network. Tests run without the scanner credential. Only the credential validation and scanner steps receive the token. Scan sources include code and build files. Runtime profiles and messages are outside the checkout.
+
+### Git object format
+
+On SHA-256 checkouts the scanner's bundled JGit reader misinterprets index entries during file discovery. The workflow skips the scanner's SCM and Git ignore lookups for this format only. It still passes the exact commit ID and uses the explicit source, test and coverage paths in `sonar-project.properties`. Git blame, automatic issue assignment and changed-line detection may be unavailable. Recheck this workaround after scanner upgrades. Keep the quality gate enabled.

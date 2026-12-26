@@ -47,9 +47,15 @@ jobs:
             cat /tmp/coverage.out
           ' > coverage.out
           head -n 1 coverage.out | grep -Fx "mode: atomic"
+      - name: Select Git integration for the checkout format
+        run: |
+          # The scanner's JGit reader currently treats SHA-256 index entries as SHA-1.
+          if [[ "$(git rev-parse --show-object-format)" == sha256 ]]; then
+            echo "scm_args=-Dsonar.scm.disabled=true -Dsonar.scm.exclusions.disabled=true -Dsonar.scm.revision=$GITHUB_SHA" >> "$GITHUB_ENV"
+          fi
       - name: Analyze and wait for the quality gate
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
-          args: ${{ env.region_arg }}
+          args: ${{ env.region_arg }} ${{ env.scm_args }}
