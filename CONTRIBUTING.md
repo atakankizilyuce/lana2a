@@ -1,6 +1,14 @@
 # Contributing to LANA2A
 
-Create a branch from the latest `main` using `git switch -c feature/<topic>`. Use this convention for fixes and documentation too. Keep each change focused and open a pull request to `main`. Maintainers should require the CI checks before merging and restrict creation of `v*` tags to release maintainers.
+## From issue to merge
+
+1. Find an existing [issue](https://github.com/atakankizilyuce/lana2a/issues) here or open one before starting. Describe the need and how to verify the fix. For security concerns, follow [private disclosure](SECURITY.md).
+2. Start from the latest `main`. Use `git switch -c fix/<topic>` for corrections or `git switch -c feature/<topic>` for enhancements. Pick the matching prefix for documentation and tooling too.
+3. Add tests, run the [local checks](#local-checks) and commit the focused change. Open a pull request to `main` and include your verification results.
+4. Put `Fixes #123` or `Closes #123` on its own line in the PR description, replacing 123 with the issue number. It must identify an issue in this repository created before the pull request. A PR number, a bare mention or a cross-repository reference does not qualify.
+5. Wait for passing checks and review. If the issue reference is wrong, edit the description to rerun the policy check on the same commit. Merge the reviewed PR and confirm GitHub closed the issue.
+
+Only official Dependabot update PRs from this repository are exempt from the branch and issue checks. Maintainers should require the **Branch and issue** check alongside CI and restrict creation of `v*` tags to release maintainers.
 
 ## Language
 
@@ -48,13 +56,13 @@ Keep the desktop integration native so it can access the local OS keyring and th
 
 ## Parallel development
 
-One parallel task gets one worktree and one feature branch. For example, from the integration checkout, create two environments from the same commit.
+Give each parallel task a separate worktree and branch. For example, from the integration checkout, create two environments from the same commit.
 
 ```sh
 git worktree add -b feature/discovery ../lana2a-discovery HEAD
-git worktree add -b feature/consent ../lana2a-consent HEAD
+git worktree add -b fix/consent ../lana2a-consent HEAD
 ```
 
-Test and commit in each worktree. Merge the topic branches with `git merge --no-ff` on the integration feature branch, then repeat the full checks. Before the first merge to main, use the current integration branch as the base for further work.
+Test and commit in each worktree. Merge the topic branches with `git merge --no-ff` on the integration branch, then repeat the full checks before opening the PR.
 
 For [SonarQube Cloud](docs/sonarcloud.md), configure the repository analysis secret. To measure coverage locally on an isolated private test adapter, set `LANA2A_TEST_INTERFACE` to its name and run `go test -coverpkg=./... -covermode=atomic -coverprofile=coverage.out ./...` followed by `go tool cover -func=coverage.out`. The opt-in tests broadcast synthetic identities. To check a compatible installed Codex daemon with an isolated temporary profile and no model credentials, run `LANA2A_CODEX_SMOKE=1 go test -count=1 -run '^TestCodexSmoke$' ./internal/bridge` in a POSIX shell.

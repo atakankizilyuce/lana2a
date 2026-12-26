@@ -1,0 +1,66 @@
+name: Pull request policy
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Branch and issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate current pull request metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          path = f"repos/{repo}"
+
+          def fetch(resource):
+              return json.loads(subprocess.check_output(["gh", "api", f"{path}/{resource}"]))
+
+          # Use the live body even when an older run is retried after an edit.
+          pr = fetch(f"pulls/{int(os.environ['PR_NUMBER'])}")
+          head = pr["head"]
+          user = pr["user"]
+          if (user["login"] == "dependabot[bot]" and user["type"] == "Bot"
+                  and head["repo"]["full_name"] == repo and head["ref"].startswith("dependabot/")):
+              print("Official Dependabot dependency update.")
+              sys.exit(0)
+
+          if not re.fullmatch(r"(?:fix|feature)/.+", head["ref"]):
+              sys.exit("Use a fix/<topic> or feature/<topic> branch.")
+
+          body = re.sub(r"<!--.*?(?:-->|$)", "", pr["body"] or "", flags=re.S)
+          body = re.sub(r"(?ms)^ {0,3}(```|~~~).*?(?:^ {0,3}\1[^\n]*|\Z)", "", body)
+          reference = re.search(
+              r"(?im)^ {0,3}(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)[ \t]+#([1-9][0-9]*)[ \t]*\r?$",
+              body,
+          )
+          if not reference:
+              sys.exit("Put a closing reference such as Fixes #123 on its own line in the PR description.")
+
+          number = int(reference[1])
+          issue = fetch(f"issues/{number}")
+          if ("pull_request" in issue or issue["number"] != number
+                  or issue["repository_url"] != f"{os.environ['GITHUB_API_URL']}/{path}"):
+              sys.exit("Reference an issue that belongs to this repository.")
+          if issue["created_at"] >= pr["created_at"]:
+              sys.exit("The issue must have been opened before the pull request.")
+          print(f"Linked issue #{number} verified.")

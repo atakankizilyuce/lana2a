@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'fix/**']
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
@@ -16,16 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check development branch
-        if: github.event_name == 'pull_request'
-        env:
-          BRANCH: ${{ github.head_ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          if [[ "$BRANCH" != feature/?* && "$AUTHOR" != 'dependabot[bot]' ]]; then
-            echo 'Please open pull requests from feature/<topic> branches.'
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
