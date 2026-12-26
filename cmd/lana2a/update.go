@@ -41,20 +41,7 @@ func (u updater) confirm(ctx context.Context, action string) error {
 
 func (u updater) run(ctx context.Context, cmd string, args []string) error {
 	if cmd == "rollback" {
-		if len(args) != 0 {
-			return errors.New("usage: lana2a rollback")
-		}
-		if err := u.check(); err != nil {
-			return err
-		}
-		if err := u.confirm(ctx, "Restore the previous local executable"); err != nil {
-			return err
-		}
-		if err := u.rollback(); err != nil {
-			return err
-		}
-		fmt.Fprintln(u.output, "Previous executable restored. Restart your clients.")
-		return nil
+		return u.restore(ctx, args)
 	}
 	if len(args) > 1 || len(args) == 1 && args[0] != "--check" {
 		return errors.New("usage: lana2a update [--check]")
@@ -101,5 +88,22 @@ func (u updater) install(ctx context.Context, tag string) error {
 		return err
 	}
 	fmt.Fprintln(u.output, "Installed", tag+". Restart your clients. To restore the previous executable, run lana2a rollback.")
+	return nil
+}
+
+func (u updater) restore(ctx context.Context, args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: lana2a rollback")
+	}
+	if err := u.check(); err != nil {
+		return err
+	}
+	if err := u.confirm(ctx, "Restore the previous local executable"); err != nil {
+		return err
+	}
+	if err := u.rollback(); err != nil {
+		return err
+	}
+	fmt.Fprintln(u.output, "Previous executable restored. Restart your clients.")
 	return nil
 }
