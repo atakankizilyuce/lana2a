@@ -1,5 +1,6 @@
-"""Exercise the production CLI through two isolated Codex app servers."""
+"""Exercise the production CLI through two isolated coding clients."""
 
+import argparse
 import json
 import os
 import secrets
@@ -26,10 +27,11 @@ def wait_for(action, label, seconds=30):
 
 
 class Peer:
-    def __init__(self, stack, network, name, project):
-        executable = os.environ.get("CODEX_BIN") or shutil.which("codex")
-        check(executable, "Install Codex or set CODEX_BIN to its native executable")
-        codex = Path(executable).resolve(strict=True)
+    def __init__(self, stack, network, name, project, client):
+        key = client.upper() + "_BIN"
+        executable = os.environ.get(key) or shutil.which(client)
+        check(executable, f"Install {client} or set {key} to its native executable")
+        binary = Path(executable).resolve(strict=True)
         cli = Path(os.environ.get("LANA2A_BIN", "bin/lana2a")).resolve(strict=True)
         script = Path(__file__).resolve().with_name("peer.py")
         container = network + "-" + name
@@ -49,11 +51,13 @@ class Peer:
                 "--cap-drop",
                 "ALL",
                 "-v",
-                f"{codex}:/usr/bin/codex:ro",
+                f"{binary}:/usr/bin/{client}:ro",
                 "-v",
                 f"{cli}:/usr/bin/lana2a:ro",
                 "-v",
                 f"{script}:/peer.py:ro",
+                "-v",
+                f"{script.with_name('claude_client.py')}:/claude_client.py:ro",
                 "lana-codex-lab",
                 "dbus-run-session",
                 "--",
@@ -62,6 +66,7 @@ class Peer:
                 "/peer.py",
                 name,
                 project,
+                client,
             ],
             text=True,
             stdin=subprocess.PIPE,
@@ -90,7 +95,7 @@ class Peer:
         return self.read()
 
     def notice(self):
-        wait_for(lambda: self("notice"), self.name + " missing automatic notification")
+        wait_for(lambda: self("notice"), self.name + " missing incoming item")
 
     def inbox(self, preview, decision="yes"):
         self.notice()
@@ -99,14 +104,14 @@ class Peer:
 
 def exercise(alice, bob):
     check(alice("tool", "peers")["Project"] == "web", "Wrong project")
-    print("PASS independent Codex MCP sessions")
+    print("PASS independent MCP sessions")
     wait_for(lambda: "bob" in alice("tool", "peers")["NearbyUnverified"], "LAN discovery")
     invite = bob("cli", "invite")
     fingerprint = alice("cli", "status").split("Fingerprint ")[1].splitlines()[0]
     alice("cli", "pair", "bob", stdin=invite + "\n")
     check(bob.inbox(fingerprint)["Kind"] == "paired", "Pairing failed")
     wait_for(lambda: "@bob/api" in alice("tool", "peers")["Online"], "Pairing acknowledgement")
-    print("PASS discovery, cold-start wake, fingerprint review and mutual pairing")
+    print("PASS discovery, fingerprint review and mutual pairing")
 
     question = "What is the synthetic checkout status?"
     ask = {"target": "@bob/api", "text": question}
@@ -178,6 +183,10 @@ def restart_and_revoke(alice, bob):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--clients", nargs=2, choices=("codex", "claude"), default=("codex", "codex"))
+    sender, recipient = parser.parse_args().clients
+    print(f"Testing {sender} to {recipient} and back")
     network = "lana2a-lab-" + secrets.token_hex(5)
     with ExitStack() as stack:
         subprocess.run(
@@ -197,8 +206,8 @@ def main():
         stack.callback(
             subprocess.run, ["docker", "network", "rm", network], check=True, stdout=subprocess.DEVNULL
         )
-        alice = Peer(stack, network, "alice", "web")
-        bob = Peer(stack, network, "bob", "api")
+        alice = Peer(stack, network, "alice", "web", sender)
+        bob = Peer(stack, network, "bob", "api", recipient)
         exercise(alice, bob)
         attachments(alice, bob)
         restart_and_revoke(alice, bob)

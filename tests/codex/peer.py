@@ -1,4 +1,4 @@
-"""One disposable Codex client, run only inside the isolated lab container."""
+"""One disposable coding client, run only inside the isolated lab container."""
 
 import json
 import os
@@ -83,18 +83,26 @@ def sealed(text):
     )
 
 
+def unlock_keyring():
+    runtime = HOME / "run"
+    runtime.mkdir(mode=0o700)
+    os.environ.update(XDG_RUNTIME_DIR=str(runtime), CODEX_HOME=str(CODEX))
+    subprocess.run(
+        ["gnome-keyring-daemon", "--unlock", "--components=secrets"],
+        input=secrets.token_bytes(24).hex().encode(),
+        check=True,
+        stdout=subprocess.DEVNULL,
+        timeout=10,
+    )
+    # Finish D-Bus registration before the first profile access.
+    subprocess.run(
+        ["gnome-keyring-daemon", "--start", "--components=secrets"],
+        check=True, stdout=subprocess.DEVNULL, timeout=10,
+    )
+
+
 class Session:
     def __init__(self, name, project):
-        runtime = HOME / "run"
-        runtime.mkdir(mode=0o700)
-        os.environ.update(XDG_RUNTIME_DIR=str(runtime), CODEX_HOME=str(CODEX))
-        subprocess.run(
-            ["gnome-keyring-daemon", "--unlock", "--components=secrets"],
-            input=secrets.token_bytes(24).hex().encode(),
-            check=True,
-            stdout=subprocess.DEVNULL,
-            timeout=10,
-        )
         provider = ThreadingHTTPServer(("127.0.0.1", 0), OfflineProvider)
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         CODEX.mkdir(mode=0o700)
@@ -219,7 +227,13 @@ class Session:
 
 
 if __name__ == "__main__":
-    session = Session(*sys.argv[1:])
+    unlock_keyring()
+    name, project, client = sys.argv[1:]
+    if client == "claude":
+        from claude_client import ClaudeSession
+        session = ClaudeSession(cli, name, project)
+    else:
+        session = Session(name, project)
     operations = {
         "stage": stage,
         "downloaded": downloaded,
