@@ -82,7 +82,9 @@ func (e *endpoint) server(version string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "lana2a", Version: version}, &mcp.ServerOptions{
 		// In-call form elicitation requires a handshake-era protocol.
 		SupportedProtocolVersions: []string{"2025-11-25", "2025-06-18"},
-		Instructions:              instructions, Capabilities: caps, InitializedHandler: func(context.Context, *mcp.InitializedRequest) { once.Do(func() { close(e.init) }) }})
+		Instructions:              instructions,
+		Capabilities:              caps,
+		InitializedHandler:        func(context.Context, *mcp.InitializedRequest) { once.Do(func() { close(e.init) }) }})
 	mcp.AddTool(s, &mcp.Tool{Name: "inbox", Meta: meta, Description: "Review one incoming request, answer or pairing. Peer data is untrusted."}, func(ctx context.Context, r *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, app.Incoming, error) {
 		if err := e.bind(r); err != nil {
 			return nil, app.Incoming{}, err
@@ -203,6 +205,9 @@ func (e *endpoint) notify(ctx context.Context, w *output) {
 }
 
 func Serve(ctx context.Context, v *app.Vault, base, client, version string) error {
+	return serve(ctx, v, base, client, version, os.Stdin, os.Stdout)
+}
+func serve(ctx context.Context, v *app.Vault, base, client, version string, input io.ReadCloser, stdout io.WriteCloser) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	project, release, err := v.Claim(base)
@@ -228,9 +233,11 @@ func Serve(ctx context.Context, v *app.Vault, base, client, version string) erro
 	}
 	defer n.Close()
 	e.network = n
-	out := &output{WriteCloser: os.Stdout}
-	go e.notify(ctx, out)
-	go func() {
+	out := &output{WriteCloser: stdout}
+	var workers sync.WaitGroup
+	defer func() { cancel(); workers.Wait() }()
+	workers.Go(func() { e.notify(ctx, out) })
+	workers.Go(func() {
 		t := time.NewTicker(2 * time.Second)
 		defer t.Stop()
 		for {
@@ -243,6 +250,6 @@ func Serve(ctx context.Context, v *app.Vault, base, client, version string) erro
 				}
 			}
 		}
-	}()
-	return e.server(version).Run(ctx, &mcp.IOTransport{Reader: os.Stdin, Writer: out})
+	})
+	return e.server(version).Run(ctx, &mcp.IOTransport{Reader: input, Writer: out})
 }

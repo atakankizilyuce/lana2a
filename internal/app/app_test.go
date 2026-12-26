@@ -253,3 +253,53 @@ func TestProjectAliases(t *testing.T) {
 		t.Fatal("alias validation failed")
 	}
 }
+
+func TestFrameLimits(t *testing.T) {
+	now := time.Now().Unix()
+	good := Frame{Kind: "ask", ID: token(), From: "web", To: "api", Text: "Hello", Expires: now + 300}
+	check(t, good.validate("api", now))
+	for name, change := range map[string]func(*Frame){
+		"unknown":     func(f *Frame) { f.Kind = "execute" },
+		"join":        func(f *Frame) { f.Kind = "join" },
+		"decline":     func(f *Frame) { f.Kind = "decline"; f.Parent = token() },
+		"reply":       func(f *Frame) { f.Kind = "reply" },
+		"parent":      func(f *Frame) { f.Parent = token() },
+		"expired":     func(f *Frame) { f.Expires = now },
+		"excessive":   func(f *Frame) { f.Expires = now + 86400*31 },
+		"misdirected": func(f *Frame) { f.To = "elsewhere" },
+		"file":        func(f *Frame) { f.File = "../private" },
+		"data":        func(f *Frame) { f.Data = []byte("anonymous") },
+		"size":        func(f *Frame) { f.File = "report"; f.Data = make([]byte, maxFile+1) },
+	} {
+		f := good
+		change(&f)
+		if f.validate("api", now) == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+func TestRevokedDuringReview(t *testing.T) {
+	a, b := paired(t)
+	_, err := a.Send("@bob", "", "test", "", yes)
+	check(t, err)
+	flush(t, a, b)
+	result, err := b.Inbox(func(_ string, _ bool) (string, error) {
+		check(t, b.Vault.Update(func(s *State) error { return s.Forget("alice") }))
+		return "yes", nil
+	})
+	if !errors.Is(err, errStale) || result.Text != "" {
+		t.Fatal("released after revocation")
+	}
+}
+func TestProfileExpiryAndInvalidPolicy(t *testing.T) {
+	s := State{Invite: "expired", InviteUntil: 1, Contacts: map[string]Contact{"peer": {Name: "test", Token: "expired", Until: 1}}}
+	if !s.prune(2) || len(s.Contacts) != 0 || s.Invite != "" {
+		t.Fatal("expired invite retained")
+	}
+	if s.Policy("nobody", "*", "auto") == nil || s.Forget("nobody") == nil {
+		t.Fatal("unknown contact accepted")
+	}
+	if err := s.Pair("invalid", "not a link"); err == nil {
+		t.Fatal("invalid invite accepted")
+	}
+}
