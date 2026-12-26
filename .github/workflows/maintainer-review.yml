@@ -1,0 +1,36 @@
+name: Maintainer review
+on:
+  pull_request:
+    branches: [main]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  review:
+    name: Owner review
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Do not check out or run contributor code in this job.
+      - name: Check the latest decision for the current head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          if [[ "$AUTHOR" == "$GITHUB_REPOSITORY_OWNER" && "$SOURCE" == "$GITHUB_REPOSITORY" ]]; then
+            echo "Maintainer pull request. All other checks still apply."
+            exit 0
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" |
+            jq -se --arg owner "$GITHUB_REPOSITORY_OWNER" --arg sha "$HEAD_SHA" '
+              [ .[][] | select(.user.login == $owner and
+                (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")) ]
+              | last | .state == "APPROVED" and .commit_id == $sha
+            ' || { echo "::error::The maintainer must approve the current commit."; exit 1; }

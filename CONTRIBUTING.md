@@ -8,7 +8,16 @@
 4. Put `Fixes #123` or `Closes #123` on its own line in the PR description, replacing 123 with the issue number. It must identify an issue in this repository created before the pull request. A PR number, a bare mention or a cross-repository reference does not qualify.
 5. Wait for passing checks and review. If the issue reference is wrong, edit the description to rerun the policy check on the same commit. Merge the reviewed PR and confirm GitHub closed the issue.
 
-Only official Dependabot update PRs from this repository are exempt from the branch and issue checks. Maintainers should require the **Branch and issue** check alongside CI and restrict creation of `v*` tags to release maintainers.
+Only official Dependabot update PRs from this repository are exempt from the branch and issue checks. Outside contributions, including Dependabot updates, need the repository owner's approval on the current commit. A new commit requires a fresh review. Maintainers should restrict creation of `v*` tags to release maintainers.
+
+### Repository settings for the owner
+
+From a reviewed checkout of upstream `main`, use Node.js 22+ and GitHub CLI authenticated as the repository administrator. Preview the changes with `node scripts/configure-repo.cjs`. Run `node scripts/configure-repo.cjs --apply` to create the two rulesets, link the project site and add discovery topics. The script targets only `atakankizilyuce/lana2a`. It preserves existing topics and stops if an existing homepage or named ruleset conflicts. A partial run can be retried.
+
+The workflow and CODEOWNERS file alone do not enforce merge restrictions. After applying the settings, check **Settings → Rules → Rulesets** and run `gh api repos/atakankizilyuce/lana2a/rules/branches/main`.
+
+- **Main branch checks** blocks direct pushes, force pushes and branch deletion. PRs must be current, have resolved discussions and pass the required checks, including **Owner review**. The Sonar scan skips forks and Dependabot because they lack repository secrets.
+- **Main code owner approval** requires a code owner review. For your own PR from this repository, use the administrator bypass for this review rule only after all mandatory checks pass. For an outside PR, review the latest commit and approve it normally. Never bypass review on outside contributions.
 
 ## Language
 
