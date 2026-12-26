@@ -60,6 +60,11 @@ jobs:
           go build -trimpath -ldflags "-X main.version=$version" -o "$binary" ./cmd/lana2a
           "./$binary" version | grep -F -- "$version"
           sh scripts/notices.sh > "$RUNNER_TEMP/THIRD_PARTY.txt"
+      - name: Verify first install, native keyring and Codex registration
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        env:
+          LANA2A_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: node tests/native-install.cjs
 
   docker:
     runs-on: ubuntu-latest
