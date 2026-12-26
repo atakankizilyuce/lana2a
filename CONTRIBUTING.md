@@ -2,6 +2,10 @@
 
 Create a branch from the latest `main` using `git switch -c feature/<topic>`. Use this convention for fixes and documentation too. Keep each change focused and open a pull request to `main`. Maintainers should require the CI checks before merging and restrict creation of `v*` tags to release maintainers.
 
+## Language
+
+Use English for branch names, commits, pull requests, code comments, variables, function names, tests, configuration, workflow steps and user-facing messages. The English README is the primary guide. Keep translated guides in dedicated files such as `README.tr.md`. Preserve all command names, identifiers, paths and quoted program output in translations.
+
 ## Local checks
 
 Install the latest Go 1.26 patch. Run these from the repository root.

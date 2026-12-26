@@ -1,5 +1,6 @@
 # Working on LANA2A
 
+- Use English for code, identifiers, comments, branch names, commits, pull requests, logs, CLI messages and technical documentation. Localize only dedicated translations and language selectors. Keep commands, paths and identifiers unchanged in translations.
 - Put all changes on `feature/<topic>` branches. Keep `main` for reviewed merges.
 - Give each parallel agent a separate Git worktree and branch, starting from the same agreed base. Do not switch branches or stage files in another agent's worktree.
 - Run focused tests on the topic branch and commit only the assigned changes. Report the branch, commit, commands and any gaps in runtime coverage.
