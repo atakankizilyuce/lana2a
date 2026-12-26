@@ -1,6 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { configure } = require('./configure-repo.cjs');
+const { configure, cliPath } = require('./configure-repo.cjs');
+
+test('selects a system GitHub CLI without searching the working directory or PATH', () => {
+  assert.equal(cliPath('win32', () => true), 'C:\\Program Files\\GitHub CLI\\gh.exe');
+  assert.equal(cliPath('darwin', () => true), '/opt/homebrew/bin/gh');
+  assert.equal(cliPath('linux', () => true), '/usr/bin/gh');
+  assert.throws(() => cliPath('linux', file => file === './gh'), /Install GitHub CLI/);
+});
 
 function fixture() {
   const repo = {

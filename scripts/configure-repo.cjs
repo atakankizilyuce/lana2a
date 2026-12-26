@@ -1,5 +1,6 @@
 // Maintainer-only settings for the upstream repository. No installer imports this file.
 const { execFileSync } = require('node:child_process');
+const { existsSync } = require('node:fs');
 
 const repo = 'atakankizilyuce/lana2a';
 const homepage = 'https://atakankizilyuce.github.io/lana2a/';
@@ -53,10 +54,21 @@ const rulesets = [
   },
 ];
 
+function cliPath(platform, exists) {
+  const paths = {
+    win32: ['C:\\Program Files\\GitHub CLI\\gh.exe'],
+    darwin: ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'],
+    linux: ['/usr/bin/gh', '/usr/local/bin/gh'],
+  };
+  const executable = paths[platform]?.find(exists);
+  if (!executable) throw new Error('Install GitHub CLI in a standard system directory.');
+  return executable;
+}
+
 function github(method, path, data) {
   const args = ['api', '--hostname', 'github.com', '--method', method, 'repos/' + repo + path];
   if (data) args.push('--input', '-');
-  return JSON.parse(execFileSync('gh', args, {
+  return JSON.parse(execFileSync(cliPath(process.platform, existsSync), args, {
     encoding: 'utf8', input: JSON.stringify(data), stdio: ['pipe', 'pipe', 'inherit'],
   }));
 }
@@ -108,7 +120,7 @@ function configure(args, api = github) {
   return 'Verified main protection, homepage and topics for ' + repo;
 }
 
-module.exports = { configure };
+module.exports = { configure, cliPath };
 if (require.main === module) {
   try {
     console.log(configure(process.argv.slice(2)));
