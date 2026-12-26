@@ -49,7 +49,7 @@ for (const [lang, prefix] of Object.entries(paths)) {
   test('Control icons use scalable symbols for ' + lang, () => {
     const html = fs.readFileSync(path.join(root, prefix, 'index.html'), 'utf8');
     const icons = [...html.matchAll(/<svg\b[^>]*>\s*<use href="#([^"]+)"/g)].map(match => match[1]);
-    for (const name of ['download', 'terminal', 'asterisk']) {
+    for (const name of ['download', 'terminal', 'asterisk', 'exchange']) {
       assert.ok(icons.includes(name), 'Missing control icon ' + name);
     }
     for (const name of new Set(icons)) {

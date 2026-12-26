@@ -95,6 +95,7 @@
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="exchange" viewBox="0 0 24 24"><path d="M2 12h20M8 6l-6 6 6 6M16 6l6 6-6 6"/></symbol>
     <symbol id="terminal" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7m10-1h9"/></symbol>
     <symbol id="asterisk" viewBox="0 0 24 24"><path d="M12 1v22M1 12h22M2.5 6l19 12M6 2.5l12 19M2.5 18l19-12M6 21.5l12-19"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
@@ -169,9 +170,9 @@
         </svg>
         <figcaption>
           <div class="pairs" role="group" aria-label="Demodaki istemcileri seç" hidden>
-            <button type="button" value="codex-codex" aria-pressed="false" aria-label="Codex CLI ↔ Codex CLI">Codex ↔ Codex</button>
-            <button type="button" value="codex-claude" aria-pressed="true" aria-label="Codex CLI ↔ Claude Code">Codex ↔ Claude</button>
-            <button type="button" value="claude-claude" aria-pressed="false" aria-label="Claude Code ↔ Claude Code">Claude ↔ Claude</button>
+            <button type="button" value="codex-codex" aria-pressed="false" aria-label="Codex CLI ↔ Codex CLI">Codex<svg aria-hidden="true"><use href="#exchange"/></svg>Codex</button>
+            <button type="button" value="codex-claude" aria-pressed="true" aria-label="Codex CLI ↔ Claude Code">Codex<svg aria-hidden="true"><use href="#exchange"/></svg>Claude</button>
+            <button type="button" value="claude-claude" aria-pressed="false" aria-label="Claude Code ↔ Claude Code">Claude<svg aria-hidden="true"><use href="#exchange"/></svg>Claude</button>
           </div>
           <button type="button" class="toggle" aria-label="Animasyonu duraklat" hidden><svg aria-hidden="true"><use href="#pause"/></svg></button>
         </figcaption>
