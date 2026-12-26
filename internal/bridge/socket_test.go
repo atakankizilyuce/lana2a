@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,12 +16,13 @@ import (
 )
 
 // Run a minimal control socket. No CLI, model, or user configuration is used.
-func TestWakeOnLocalSocket(t *testing.T) {
+func controlSocket(t *testing.T, handler http.Handler) string {
+	t.Helper()
 	home, err := os.MkdirTemp("", "l2-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.RemoveAll(home)
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
 	t.Setenv("CODEX_HOME", home)
 	dir := filepath.Join(home, "app-server-control")
 	if err := os.Mkdir(dir, 0700); err != nil {
@@ -34,25 +36,105 @@ func TestWakeOnLocalSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
-	b := New()
-	result := make(chan error, 1)
-	srv := http.Server{ReadHeaderTimeout: time.Second, Handler: websocket.Handler(func(c *websocket.Conn) {
-		result <- exchange(c, b.Instance())
-	})}
-	defer srv.Close()
+	t.Cleanup(func() { _ = listener.Close() })
+	srv := http.Server{ReadHeaderTimeout: time.Second, Handler: handler}
+	t.Cleanup(func() { _ = srv.Close() })
 	go srv.Serve(listener)
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	if err := b.Wake(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-result; err != nil {
-		t.Fatal(err)
+	return path
+}
+
+func TestWakeOnLocalSocket(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		stopAt    string
+		reply     map[string]any
+		wantError string
+	}{
+		{"accepted", "", nil, ""},
+		{"denied handshake", "initialize", map[string]any{"error": "disabled"}, "initialize"},
+		{"inventory unavailable", "thread/loaded/list", map[string]any{"error": "unavailable"}, "thread/loaded/list"},
+		{"partial inventory", "thread/loaded/list", map[string]any{"result": map[string]string{"nextCursor": "more"}}, "incomplete"},
+		{"bad server metadata", "mcpServerStatus/list", map[string]any{"result": "bad metadata"}, "unmarshal"},
+		{"queue rejected", "thread/queue/add", map[string]any{"error": "busy"}, "thread/queue/add"},
+		{"wrong receipt", "thread/queue/add", map[string]any{"result": map[string]any{}}, "acknowledgment"},
+		{"closed connection", "initialize", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := New()
+			result := make(chan error, 1)
+			controlSocket(t, websocket.Handler(func(c *websocket.Conn) {
+				result <- exchange(c, b.Instance(), tc.stopAt, tc.reply)
+			}))
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			err := b.Wake(ctx)
+			if tc.stopAt == "" && err != nil {
+				t.Fatal(err)
+			}
+			if tc.stopAt != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
+				t.Fatalf("expected %q, got %v", tc.wantError, err)
+			}
+			awaitExchange(t, ctx, result)
+		})
 	}
 }
 
-func exchange(c *websocket.Conn, instance string) error {
+func awaitExchange(t *testing.T, ctx context.Context, result <-chan error) {
+	t.Helper()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("control socket did not complete the exchange")
+	}
+}
+
+func TestCallAfterDisconnect(t *testing.T) {
+	path := controlSocket(t, websocket.Handler(func(c *websocket.Conn) {
+		var request testRequest
+		_ = websocket.JSON.Receive(c, &request)
+	}))
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := websocket.NewConfig("ws://localhost/", "http://localhost/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws, err := websocket.NewClient(cfg, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rpc := session{conn: ws}
+	if err := rpc.call("thread/loaded/list", nil, nil); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("expected closed transport error, got %v", err)
+	}
+}
+
+func TestWakeCancellationInterruptsHandshake(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	controlSocket(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		cancel()
+		<-r.Context().Done()
+	}))
+	err := New().Wake(ctx)
+	if err == nil || !strings.Contains(err.Error(), "handshake") || !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("expected handshake interrupted by cancellation, got %v (%v)", err, ctx.Err())
+	}
+}
+
+func exchange(c *websocket.Conn, instance, stopAt string, reply map[string]any) error {
 	for _, method := range []string{"initialize", "thread/loaded/list", "mcpServerStatus/list", "thread/queue/add"} {
 		var msg testRequest
 		if err := websocket.JSON.Receive(c, &msg); err != nil {
@@ -64,6 +146,13 @@ func exchange(c *websocket.Conn, instance string) error {
 		data, err := msg.response(instance)
 		if err != nil {
 			return err
+		}
+		if method == stopAt && reply == nil {
+			return nil
+		}
+		if method == stopAt {
+			reply["id"] = msg.ID
+			return websocket.JSON.Send(c, reply)
 		}
 		if err := websocket.JSON.Send(c, map[string]any{"method": "notification"}); err != nil {
 			return err

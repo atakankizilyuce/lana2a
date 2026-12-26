@@ -202,9 +202,63 @@ func TestDamagedProfileFailsClosed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "state.vault"), []byte("truncated"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, cmd := range []string{"status", "invite"} {
-		if out, err := invoke(t, "", cmd); err == nil || out != "" {
-			t.Errorf("%s should fail without output for a damaged profile", cmd)
+	for _, args := range [][]string{{"status"}, {"invite"}, {"mcp", "invalid"}} {
+		if out, err := invoke(t, "", args...); err == nil || out != "" {
+			t.Errorf("%v should fail without output for a damaged profile", args)
+		}
+	}
+}
+
+func TestProjectAliasLifecycle(t *testing.T) {
+	sandbox(t)
+	initCLI(t)
+	t.Chdir(t.TempDir())
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Exercise the actual entry point and confirm registration survives a reload.
+	args := os.Args
+	defer func() { os.Args = args }()
+	os.Args = []string{"lana2a", "project", "api"}
+	main()
+
+	v, err := app.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"project"}, {"project", "a", "b"}, {"project", "../private"}, {"install"}} {
+		if _, err := invoke(t, "", args...); err == nil {
+			t.Errorf("unexpected success for %v", args)
+		}
+	}
+	t.Chdir(t.TempDir())
+	if _, err := invoke(t, "", "project", "API"); err == nil {
+		t.Fatal("same alias accepted for two directories")
+	}
+	state, err := v.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.Projects) != 1 || state.Project(here, "codex") != "api" || state.Project(here, "claude") != "api" {
+		t.Fatal("the chosen public label must apply to this directory only")
+	}
+}
+
+func TestMissingWorkingDirectory(t *testing.T) {
+	sandbox(t)
+	initCLI(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.Remove(dir); err != nil {
+		t.Skip("platform does not allow removing an active working directory")
+	}
+	if _, err := os.Getwd(); err == nil {
+		t.Skip("platform retains the previous working directory")
+	}
+	for _, args := range [][]string{{"project", "api"}, {"mcp", "invalid"}} {
+		if err := run(t.Context(), args); err == nil {
+			t.Errorf("%v requires a valid working directory", args)
 		}
 	}
 }

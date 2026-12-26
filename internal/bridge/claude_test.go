@@ -32,6 +32,13 @@ func TestClaudeExecutableIgnoresPath(t *testing.T) {
 	if path, err := claudeExecutable(); err != nil || path != native {
 		t.Fatalf("got %q, %v; want native install", path, err)
 	}
+	// Losing the native install must not cause a fallback to PATH or cwd.
+	if err := os.Remove(native); err != nil {
+		t.Fatal(err)
+	}
+	if path, _ := claudeExecutable(); path == other {
+		t.Fatalf("resolved an untrusted fallback %q", path)
+	}
 	t.Setenv("LANA2A_CLAUDE_BIN", other)
 	if path, err := claudeExecutable(); err != nil || path != other {
 		t.Fatalf("got %q, %v; want explicit override", path, err)
