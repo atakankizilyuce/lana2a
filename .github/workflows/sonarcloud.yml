@@ -55,6 +55,16 @@ jobs:
             cat /tmp/coverage.out
           ' > coverage.out
           head -n 1 coverage.out | grep -Fx "mode: atomic"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Measure installer and launcher coverage
+        run: |
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage.info scripts/*.test.cjs
+          grep -F 'SF:scripts/bootstrap.cjs' coverage.info
       - name: Select Git integration for the checkout format
         run: |
           # The scanner's JGit reader currently treats SHA-256 index entries as SHA-1.

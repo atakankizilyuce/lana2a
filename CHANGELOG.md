@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org/). A version in the rep
 
 ## [Unreleased]
 
+- Guided terminal installation and optional Codex CLI and Claude Code marketplace plugins.
+
 ## [v0.1.0-alpha.1] - In development
 
 - Initial LAN messaging and human approval workflow for coding agents.
