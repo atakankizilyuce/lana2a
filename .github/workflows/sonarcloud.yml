@@ -1,7 +1,7 @@
 name: SonarQube Cloud
 on:
   push:
-    branches: [main, feature/lana2a]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,6 +17,7 @@ jobs:
   scan:
     if: >-
       ${{ github.repository == 'atakankizilyuce/lana2a' &&
+          (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
           (github.event_name != 'pull_request' ||
            (github.event.pull_request.head.repo.full_name == github.repository &&
             github.event.pull_request.user.login != 'dependabot[bot]')) }}
@@ -59,3 +60,23 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: ${{ env.region_arg }} ${{ env.scm_args }}
+      - name: Report public main branch metrics
+        if: ${{ success() && github.ref == 'refs/heads/main' && (vars.SONAR_REGION || 'eu') == 'eu' }}
+        run: |
+          url='https://sonarcloud.io/api/measures/component'
+          project='atakankizilyuce_lana2a'
+          metrics='coverage,duplicated_lines_density,bugs,vulnerabilities,code_smells,security_hotspots'
+          if curl -fsS --max-time 15 --get "$url" --data-urlencode "component=$project" \
+            --data-urlencode "metricKeys=$metrics" | jq -er '
+              .component.measures | select(length > 0) | sort_by(.metric)[] |
+              select(.value | test("^[0-9.]+$")) | "| " + .metric + " | " + .value + " |"
+            ' > "$RUNNER_TEMP/sonar-metrics.md"; then
+            {
+              echo '### SonarQube Cloud metrics on main'
+              echo '| Metric | Value |'
+              echo '| --- | ---: |'
+              cat "$RUNNER_TEMP/sonar-metrics.md"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Public metrics unavailable. See the scanner's dashboard link."
+          fi
