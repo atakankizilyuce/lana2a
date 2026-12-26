@@ -1,0 +1,12 @@
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**/*.go
+!internal/
+!internal/**/*.go
+!VERSION
+!NOTICE
+!LICENSE
+!scripts/
+!scripts/notices.sh

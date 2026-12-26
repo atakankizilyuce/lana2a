@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose a change to a LANA2A workflow
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: Which task is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should happen?
+      description: Consider both participants, permissions and how to handle a declined request.
+    validations:
+      required: true
