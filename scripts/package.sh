@@ -15,7 +15,14 @@ mkdir -p "$PWD/dist"
 mkdir "$out" || { echo "Use a fresh output directory for $version" >&2; exit 1; }
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp LICENSE NOTICE README.md CHANGELOG.md "$stage/"
+guides=(
+  LICENSE NOTICE README.md README.tr.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
+  VERSION go.mod sonar-project.properties docs/clients.md docs/sonarcloud.md
+  docs/readme/cli.png docs/readme/exchange.svg
+)
+for file in "${guides[@]}"; do
+  install -Dm644 "$file" "$stage/$file"
+done
 git rev-parse HEAD > "$stage/COMMIT"
 export CGO_ENABLED=0
 for os in linux darwin windows; do
@@ -27,7 +34,7 @@ for os in linux darwin windows; do
     if [[ "$os" == windows ]]; then binary=lana2a.exe; fi
     go build -mod=readonly -trimpath -ldflags "-X main.version=$version" -o "$stage/$binary" ./cmd/lana2a
     sh scripts/notices.sh > "$stage/THIRD_PARTY.txt"
-    files=("$binary" LICENSE NOTICE THIRD_PARTY.txt README.md CHANGELOG.md COMMIT)
+    files=("$binary" THIRD_PARTY.txt COMMIT "${guides[@]}")
     if [[ "$os" == windows ]]; then
       (cd "$stage" && zip -q -X "$out/$filename.zip" "${files[@]}")
     else
