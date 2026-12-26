@@ -54,6 +54,12 @@ function useTemporaryKeychain() {
     security('list-keychains', '-d', 'user', '-s', chain);
     security('default-keychain', '-d', 'user', '-s', chain);
     security('unlock-keychain', '-p', password, chain);
+    // A hosted runner cannot approve a GUI prompt. Seed a disposable key
+    // readable by the same system utility used by go-keyring. The profile,
+    // identity, encrypted vault and registration are still created by setup.
+    console.log('Provisioning the test key in the isolated macOS keychain.');
+    security('add-generic-password', '-s', 'lana2a', '-a', 'profile-v1',
+      '-T', '/usr/bin/security', '-w', randomBytes(32).toString('hex'), chain);
     return restore;
   } catch (error) {
     restore();
@@ -63,18 +69,12 @@ function useTemporaryKeychain() {
 
 function install() {
   // Choose the first eligible adapter. Never start discovery or the MCP server.
-  // Use a regular file for the prompt across both Node and Go child processes.
-  const inputPath = path.join(home, 'adapter.txt');
-  fs.writeFileSync(inputPath, '1\n');
-  const input = fs.openSync(inputPath, 'r');
   const result = spawnSync(process.execPath, ['scripts/bootstrap.cjs', 'codex', '--name', 'smoke'],
-    { ...limits, timeout: windows ? limits.timeout : 35000, stdio: [input, 'pipe', 'pipe'] });
-  fs.closeSync(input);
+    { ...limits, input: '1\n' });
   if (result.error) {
     console.error(result.stderr);
     console.error('Installed binary, created profile folder, saved vault, registered MCP:',
       [binary, profile, path.join(profile, 'state.vault'), config].map(file => fs.existsSync(file)));
-    if (!windows) console.error(run('ps', '-axo', 'comm').split('\n').filter(line => /\/(security|go|lana2a)$/.test(line)));
     throw result.error;
   }
   if (result.status === 1 && result.stderr.includes('no eligible adapters, connect to a private IPv4 LAN')) {
