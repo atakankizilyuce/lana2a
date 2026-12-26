@@ -111,6 +111,10 @@ func localPrefix(ifi *net.Interface) (netip.Prefix, error) {
 	if err != nil {
 		return netip.Prefix{}, err
 	}
+	return selectPrefix(ifi.Name, addrs)
+}
+
+func selectPrefix(name string, addrs []net.Addr) (netip.Prefix, error) {
 	var prefix netip.Prefix
 	for _, addr := range addrs {
 		candidate, err := netip.ParsePrefix(addr.String())
@@ -118,12 +122,12 @@ func localPrefix(ifi *net.Interface) (netip.Prefix, error) {
 			continue
 		}
 		if prefix.IsValid() || !privateSubnet(candidate) {
-			return netip.Prefix{}, fmt.Errorf("interface %q must have one IPv4 address on an RFC1918 subnet", ifi.Name)
+			return netip.Prefix{}, fmt.Errorf("interface %q must have one IPv4 address on an RFC1918 subnet", name)
 		}
 		prefix = candidate
 	}
 	if !prefix.IsValid() {
-		return netip.Prefix{}, fmt.Errorf("interface %q has no private IPv4 address", ifi.Name)
+		return netip.Prefix{}, fmt.Errorf("interface %q has no private IPv4 address", name)
 	}
 	return prefix, nil
 }
