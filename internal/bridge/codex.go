@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sync"
@@ -87,15 +86,28 @@ func (b *Binding) Wake(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, "codex", queueArgs(tid)...)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("codex queue failed: %w", err)
+	// Same experimental method as codex queue, on the already verified
+	// socket. No shell, PATH lookup, session resume or raw peer input.
+	id := rand.Text()
+	var ack struct {
+		Item struct {
+			ID string `json:"clientUserMessageId"`
+		} `json:"queuedSubmission"`
+	}
+	if err := rpc.call("thread/queue/add", queueParams(tid, id), &ack); err != nil {
+		return err
+	}
+	if ack.Item.ID != id {
+		return errors.New("unexpected Codex queue acknowledgment")
 	}
 	return nil
 }
 
-func queueArgs(tid string) []string {
-	return []string{"queue", "--remote", "unix://", "--thread", tid, "--message", Notice}
+func queueParams(tid, id string) map[string]any {
+	return map[string]any{
+		"threadId": tid, "clientUserMessageId": id,
+		"input": []map[string]string{{"type": "text", "text": Notice}},
+	}
 }
 
 type status struct {

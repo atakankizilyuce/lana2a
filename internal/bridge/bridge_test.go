@@ -82,8 +82,9 @@ func TestResolveFailsClosed(t *testing.T) {
 	if err := b.Bind(threadA); err != nil {
 		t.Fatal(err)
 	}
-	if got := queueArgs(threadA); !slices.Equal(got, []string{"queue", "--remote", "unix://", "--thread", threadA, "--message", Notice}) {
-		t.Fatal(got)
+	raw, err := json.Marshal(queueParams(threadA, "request"))
+	if err != nil || string(raw) != `{"clientUserMessageId":"request","input":[{"text":"`+Notice+`","type":"text"}],"threadId":"`+threadA+`"}` {
+		t.Fatal(string(raw), err)
 	}
 }
 
