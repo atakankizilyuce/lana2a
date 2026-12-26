@@ -17,7 +17,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 guides=(
   LICENSE NOTICE README.md README.tr.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
-  VERSION go.mod sonar-project.properties docs/clients.md docs/sonarcloud.md
+  VERSION go.mod sonar-project.properties docs/clients.md docs/install.md docs/sonarcloud.md
   docs/readme/cli.png docs/readme/exchange.svg
 )
 for file in "${guides[@]}"; do

@@ -1,0 +1,20 @@
+{
+  "name": "lana2a-local",
+  "interface": {
+    "displayName": "LANA2A"
+  },
+  "plugins": [
+    {
+      "name": "lana2a",
+      "source": {
+        "source": "local",
+        "path": "./plugins/lana2a"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

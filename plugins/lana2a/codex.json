@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "lana2a": {
+      "command": "node",
+      "args": [
+        "--input-type=commonjs",
+        "--eval",
+        "(function launch(client) {\n  const fs = require('node:fs');\n  const path = require('node:path');\n  const { spawn } = require('node:child_process');\n  const win = process.platform === 'win32';\n  const home = require('node:os').homedir();\n\n  function checked(file, directory) {\n    const stat = path.isAbsolute(home) && fs.lstatSync(file, { throwIfNoEntry: false });\n    const expectedType = stat && (directory ? stat.isDirectory() : stat.isFile());\n    if (!expectedType || (!win && (stat.uid !== process.getuid() || (stat.mode & 0o022)))) {\n      console.error('Missing or unsafe LANA2A installation. Run LANA2A setup profile.');\n      process.exit(1);\n    }\n    return file;\n  }\n\n  const root = checked(path.join(home, '.lana2a'), true);\n  const bin = checked(path.join(root, 'bin'), true);\n  const exe = checked(path.join(bin, win ? 'lana2a.exe' : 'lana2a'), false);\n  const child = spawn(exe, ['mcp', client], { stdio: 'inherit' });\n  child.on('error', err => {\n    console.error('Cannot start LANA2A:', err.message);\n    process.exitCode = 1;\n  });\n  child.on('exit', code => { process.exitCode = code ?? 1; });\n  for (const signal of ['SIGINT', 'SIGTERM']) {\n    process.on(signal, () => child.kill(signal));\n  }\n})(process.argv[1])",
+        "codex"
+      ],
+      "env_vars": [
+        "HOME",
+        "PATH",
+        "CODEX_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "APPDATA",
+        "USERPROFILE"
+      ]
+    }
+  }
+}
