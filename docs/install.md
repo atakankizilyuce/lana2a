@@ -11,6 +11,8 @@ Use a desktop login with an unlocked OS keyring, a trusted private IPv4 LAN, and
 
 The commands below execute source from the current GitHub `main` branch. **Review the source first.** For a reproducible install, use a reviewed checkout as described [below](#from-a-reviewed-checkout). There is no npm registry package or published binary required. Setup uses Go 1.26+ on PATH or prompts before downloading a temporary Go toolchain with a pinned checksum.
 
+If your network requires a proxy, the temporary Go download honors `HTTPS_PROXY` and `NO_PROXY` on Node.js versions with [built-in proxy configuration](https://nodejs.org/docs/latest-v24.x/api/http.html#httpsetglobalproxyfromenvproxyenv), including 24.14.0 and later in the 24.x series. Set `NODE_USE_ENV_PROXY=0` to opt out for this download. On older runtimes, install Go 1.26+ locally and retry.
+
 ## Direct registration
 
 Run one command, then open a fresh client session.

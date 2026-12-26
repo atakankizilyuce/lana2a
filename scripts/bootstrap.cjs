@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
@@ -55,12 +56,29 @@ function digest(file) {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
+async function fetchGo(name, env) {
+  let restore;
+  try {
+    // npm honors HTTPS_PROXY, but Node fetch does not enable it by default.
+    if ((env.https_proxy || env.HTTPS_PROXY) && env.NODE_USE_ENV_PROXY !== '0' &&
+        !process.execArgv.includes('--no-use-env-proxy')) {
+      restore = http.setGlobalProxyFromEnv?.(env);
+    }
+    return await fetch('https://dl.google.com/go/' + name, {
+      redirect: 'error', signal: AbortSignal.timeout(180000),
+    });
+  } catch (cause) {
+    // Proxy configuration errors may contain credentials. Only print a fixed message.
+    throw new Error('Go download failed. Check network and proxy settings or install Go 1.26+ and retry.', { cause });
+  } finally {
+    restore?.();
+  }
+}
+
 async function downloadGo(temp, target, env) {
   const name = goVersion + '.' + target + (windows ? '.zip' : '.tar.gz');
   const archive = path.join(temp, name);
-  const response = await fetch('https://dl.google.com/go/' + name, {
-    redirect: 'error', signal: AbortSignal.timeout(180000),
-  });
+  const response = await fetchGo(name, env);
   if (!response.ok) throw new Error('Go download failed: HTTP ' + response.status);
   await pipeline(response.body, fs.createWriteStream(archive, { flags: 'wx', mode: 0o600 }));
   if (digest(archive) !== hashes[target]) throw new Error('Go checksum mismatch');

@@ -41,6 +41,42 @@ func TestInstallClaudeUserRegistration(t *testing.T) {
 	}
 }
 
+func TestCodexRegistrationAfterClientRewrite(t *testing.T) {
+	// Adding and removing an unrelated server with codex mcp changes quoting,
+	// reorders keys and removes the leading newline.
+	const rewritten = `[mcp_servers.lana2a]
+command = "/opt/lana2a"
+args = ["mcp", "codex"]
+env_vars = ["HOME", "PATH", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "APPDATA", "USERPROFILE"]
+`
+	for _, tc := range []struct {
+		name   string
+		config string
+		ok     bool
+	}{
+		{"rewritten", rewritten, true},
+		{"other server", rewritten + "[mcp_servers.other]\ncommand = 'other'\n", true},
+		{"different arguments", strings.Replace(rewritten, `"codex"`, `"claude"`, 1), false},
+		{"missing variable", strings.Replace(rewritten, `"HOME", `, "", 1), false},
+		{"disabled", rewritten + "enabled = false\n", false},
+		{"implicit server table", "[mcp_servers.lana2a.env]\nEXTRA = 'unexpected'\n", false},
+		{"invalid", rewritten + "[broken", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "config.toml")
+			if err := os.WriteFile(file, []byte(tc.config), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := installCodex(file, "/opt/lana2a"); (err == nil) != tc.ok {
+				t.Fatalf("unexpected registration result: %v", err)
+			}
+			if got, err := os.ReadFile(file); err != nil || string(got) != tc.config {
+				t.Fatal("registration modified the existing settings", err)
+			}
+		})
+	}
+}
+
 func TestClientHomes(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

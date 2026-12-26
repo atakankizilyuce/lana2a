@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org/). A version in the rep
 ## [Unreleased]
 
 - Guided terminal installation and optional Codex CLI and Claude Code marketplace plugins.
+- Setup recognizes equivalent Codex registrations after client rewrites and refuses conflicting settings.
+- Temporary Go downloads honor HTTPS proxy settings on supported Node.js releases.
+- The isolated two-peer lab now covers Claude Code and mixed Codex CLI sessions.
 
 ## [v0.1.0-alpha.1] - In development
 
