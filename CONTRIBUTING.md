@@ -41,3 +41,16 @@ Keep the desktop integration native so it can access the local OS keyring and th
 4. The tag workflow reruns native tests, race detection, vulnerability checks and Docker smoke tests. It checks ancestry and version, builds the six archives and generates GitHub provenance attestations. Only the final job can create a draft GitHub release. No image or package is published automatically.
 5. Before publishing, review the generated notes, including known platform constraints. Download all assets to an empty directory. Run `sha256sum -c SHA256SUMS` and `gh attestation verify <archive> --repo atakankizilyuce/lana2a` for each archive. Test installs on representative machines. Check discovery, pairing, an idle incoming request, refusal, reply approval, file rejection and offline expiry using test data. Confirm that alpha, beta and RC drafts remain marked as prereleases. Publish manually only after these checks pass.
 6. If a published build fails, warn users, recommend the last known good version and ship a new patch through the same process. Never overwrite published artifacts or move existing tags.
+
+## Parallel development
+
+One parallel task gets one worktree and one feature branch. For example, from the integration checkout, create two environments from the same commit.
+
+```sh
+git worktree add -b feature/discovery ../lana2a-discovery HEAD
+git worktree add -b feature/consent ../lana2a-consent HEAD
+```
+
+Test and commit in each worktree. Merge the topic branches with `git merge --no-ff` on the integration feature branch, then repeat the full checks. Before the first merge to main, use the current integration branch as the base for further work.
+
+For [SonarQube Cloud](docs/sonarcloud.md), configure the repository variables and secret there. To measure coverage locally on an isolated private test adapter, set `LANA2A_TEST_INTERFACE` to its name and run `go test -coverpkg=./... -covermode=atomic -coverprofile=coverage.out ./...` followed by `go tool cover -func=coverage.out`. The opt-in tests broadcast synthetic identities. To check a compatible installed Codex daemon with an isolated temporary profile and no model credentials, run `LANA2A_CODEX_SMOKE=1 go test -count=1 -run '^TestCodexSmoke$' ./internal/bridge` in a POSIX shell.

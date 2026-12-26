@@ -3,8 +3,10 @@ package agent
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -163,5 +165,53 @@ func TestMCPOverLAN(t *testing.T) {
 	answers <- "yes"
 	if !strings.Contains(call(t, clientA, "inbox", nil), "v1") || len(answers) != 0 {
 		t.Fatal("missing reply or skipped review")
+	}
+}
+
+// Exercise an idle stdio session all the way from initialization to a channel
+// notification. The client never sends a prompt or calls a tool.
+func TestIdleChannel(t *testing.T) {
+	iface := os.Getenv("LANA2A_TEST_INTERFACE")
+	if iface == "" {
+		t.Skip("requires isolated multicast LAN")
+	}
+	e := setup(t, "api")
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	must(t, e.Vault.Update(func(s *app.State) error {
+		s.Interface = iface
+		s.Contacts["peer"] = app.Contact{Name: "remote"}
+		return nil
+	}))
+	server, client := net.Pipe()
+	defer client.Close()
+	must(t, client.SetDeadline(time.Now().Add(10*time.Second)))
+	stopped := make(chan error, 1)
+	go func() { stopped <- serve(ctx, e.Vault, e.Project, "claude", "smoke", server, server) }()
+	rpc := json.NewEncoder(client)
+	incoming := json.NewDecoder(client)
+	must(t, rpc.Encode(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{}, "clientInfo": map[string]string{"name": "test", "version": "1"}}}))
+	var init json.RawMessage
+	must(t, incoming.Decode(&init))
+	if !bytes.Contains(init, []byte("claude/channel")) {
+		t.Fatal(string(init))
+	}
+	must(t, rpc.Encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}))
+	request := app.Frame{Kind: "ask", From: "remote", ID: rand.Text(), Text: "unreleased content", Expires: time.Now().Add(time.Hour).Unix()}
+	payload, err := json.Marshal(request)
+	must(t, err)
+	_, err = e.Receive("peer", payload)
+	must(t, err)
+	var msg json.RawMessage
+	must(t, incoming.Decode(&msg))
+	if !bytes.Contains(msg, []byte("notifications/claude/channel")) || !bytes.Contains(msg, []byte(bridge.Notice)) || bytes.Contains(msg, []byte(request.Text)) {
+		t.Fatalf("unexpected wake %s", msg)
+	}
+	client.Close()
+	select {
+	case err := <-stopped:
+		must(t, err)
+	case <-ctx.Done():
+		t.Fatal("server kept running after disconnect")
 	}
 }
