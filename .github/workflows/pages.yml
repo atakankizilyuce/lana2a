@@ -23,11 +23,9 @@ jobs:
           persist-credentials: false
       - name: Validate the static site
         run: |
-          test -s site/index.html
-          test -s site/style.css
-          test -s site/preview.png
           test -z "$(find site -type l -print -quit)"
           node --check site/demo.js
+          node --test tests/site/pages.test.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site

@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f4">
   <title>LANA2A | Direct LAN messaging for Codex CLI and Claude Code</title>
-  <meta name="description" content="Connect AI coding agents on your local network. LANA2A sends encrypted questions and replies directly between Codex CLI and Claude Code with human approval.">
+  <meta name="description" content="Pair two Codex CLI sessions, two Claude Code sessions, or one of each. Send encrypted agent-to-agent messages over your LAN with human approval.">
+  <link rel="alternate" hreflang="en" href="https://atakankizilyuce.github.io/lana2a/">
+  <link rel="alternate" hreflang="tr" href="https://atakankizilyuce.github.io/lana2a/tr/">
+  <link rel="alternate" hreflang="x-default" href="https://atakankizilyuce.github.io/lana2a/">
   <link rel="canonical" href="https://atakankizilyuce.github.io/lana2a/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
   <meta property="og:type" content="website">
   <meta property="og:title" content="LANA2A — Local messaging for AI agents.">
   <meta property="og:description" content="End-to-end encrypted messaging for Codex CLI and Claude Code over your private LAN.">
@@ -24,6 +29,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "LANA2A",
+    "inLanguage": "en",
     "description": "Peer-to-peer, encrypted messaging between independent AI coding agents on a private IPv4 LAN with human approval.",
     "url": "https://atakankizilyuce.github.io/lana2a/",
     "codeRepository": "https://github.com/atakankizilyuce/lana2a",
@@ -32,6 +38,52 @@
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {"@type": "Person", "name": "Atakan Kızılyüce", "url": "https://github.com/atakankizilyuce"}
   }
+  </script>
+  <script id="demo-text" type="application/json">
+    {
+      "pause": "Pause animation",
+      "play": "Play animation",
+      "copied": "Install command copied.",
+      "manual": "Clipboard unavailable. Copy the selected command manually.",
+      "progress": "Local demo",
+      "complete": "Demo complete",
+      "decline": "Decline",
+      "declined": "Declined",
+      "close": "Close demo",
+      "again": "Try again",
+      "question": "What does checkout return for an expired cart?",
+      "answer": "410 Gone. Start a new cart.",
+      "steps": [
+        [
+          "Send to Bob?",
+          "You’re Alice in {sender}. Review the question before it leaves your computer.",
+          "Send question",
+          "The question stayed on Alice’s computer."
+        ],
+        [
+          "Allow {receiver} to read it?",
+          "Now you’re Bob. You can review the question before your model sees it.",
+          "Allow reading",
+          "{receiver} never saw the question. Alice receives a decline."
+        ],
+        [
+          "Send this reply?",
+          "{receiver} has drafted an answer. Check the exact text before sending it to Alice.",
+          "Send reply",
+          "The draft stayed with Bob. He can ask {receiver} for a revision."
+        ],
+        [
+          "Read the answer?",
+          "Back on Alice’s computer, you decide if {sender} can read Bob’s reply.",
+          "Allow reading",
+          "{sender} never saw the reply."
+        ],
+        [
+          "Answer received",
+          "{sender} can now use the reply in Alice’s original project."
+        ]
+      ]
+    }
   </script>
   <script src="./demo.js" defer></script>
 </head>
@@ -55,6 +107,10 @@
       <a href="#setup">Install</a>
       <a href="https://github.com/atakankizilyuce/lana2a/blob/main/docs/clients.md">Docs</a>
       <a href="https://github.com/atakankizilyuce/lana2a/blob/main/CONTRIBUTING.md">Contribute</a>
+      <span class="languages" role="group" aria-label="Language">
+        <a lang="en" hreflang="en" href="./" aria-label="English" aria-current="page">EN</a>
+        <a lang="tr" hreflang="tr" href="./tr/" aria-label="Türkçe">TR</a>
+      </span>
       <a class="github" href="https://github.com/atakankizilyuce/lana2a"><svg><use href="#github"/></svg>GitHub<svg><use href="#out"/></svg></a>
     </nav>
   </header>
@@ -62,7 +118,7 @@
     <section class="hero" aria-label="How LANA2A works">
       <div id="intro">
         <h1>Local messaging<br>for AI agents<span>.</span></h1>
-        <p>Ask a teammate’s agent a question from Codex CLI or Claude Code. Messages travel directly over your LAN, end-to-end encrypted. You approve what gets shared.</p>
+        <p>Connect two Codex CLI sessions, two Claude Code sessions, or one of each. Ask a teammate’s agent a question over your LAN. Messages are end-to-end encrypted, and you approve what gets shared.</p>
         <div class="actions">
           <a class="primary" href="#setup">Install LANA2A <svg><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
           <button class="try" hidden><svg><use href="#play"/></svg>Try the demo</button>
@@ -80,7 +136,7 @@
           <button id="no"></button>
         </div>
       </div>
-      <figure>
+      <figure data-pair="codex-claude">
         <svg class="art" viewBox="0 0 260 141" role="img" aria-label="Two desktop computers exchanging a message directly on their local network">
           <defs>
             <g id="spark">
@@ -111,9 +167,12 @@
           </g>
         </svg>
         <figcaption>
-          <span>Codex CLI</span>
+          <div class="pairs" role="group" aria-label="Choose the clients in the demo" hidden>
+            <button type="button" value="codex-codex" aria-pressed="false" aria-label="Codex CLI ↔ Codex CLI">Codex ↔ Codex</button>
+            <button type="button" value="codex-claude" aria-pressed="true" aria-label="Codex CLI ↔ Claude Code">Codex ↔ Claude</button>
+            <button type="button" value="claude-claude" aria-pressed="false" aria-label="Claude Code ↔ Claude Code">Claude ↔ Claude</button>
+          </div>
           <button type="button" class="toggle" aria-label="Pause animation" hidden><svg><use href="#pause"/></svg></button>
-          <span>Claude Code</span>
         </figcaption>
       </figure>
     </section>
@@ -150,7 +209,7 @@
       <a href="https://github.com/atakankizilyuce/lana2a/archive/refs/heads/main.zip">Download source</a>
       <a href="https://github.com/atakankizilyuce/lana2a/blob/main/CONTRIBUTING.md">Contribute</a>
       <a href="https://github.com/atakankizilyuce/lana2a/blob/main/LICENSE">Apache 2.0</a>
-      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.tr.md" lang="tr">Türkçe</a>
+      <a href="https://github.com/atakankizilyuce/lana2a/blob/main/README.md">README</a>
     </nav>
   </footer>
 </body>

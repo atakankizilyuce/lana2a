@@ -1,3 +1,4 @@
+const labels = JSON.parse(document.querySelector('#demo-text').textContent);
 const hero = document.querySelector('.hero');
 const figure = document.querySelector('figure');
 const toggle = document.querySelector('.toggle');
@@ -6,7 +7,7 @@ let playing = !motion.matches;
 
 function updateMotion() {
   figure.classList.toggle('paused', !playing || document.hidden);
-  toggle.setAttribute('aria-label', playing ? 'Pause animation' : 'Play animation');
+  toggle.setAttribute('aria-label', playing ? labels.pause : labels.play);
   toggle.querySelector('use').setAttribute('href', playing ? '#pause' : '#play');
 }
 
@@ -30,40 +31,53 @@ const start = document.querySelector('.try');
 const yes = document.querySelector('#yes');
 const no = document.querySelector('#no');
 const title = document.querySelector('#question');
-const question = 'What does checkout return for an expired cart?';
-const reply = '410 Gone. Start a new cart.';
-const steps = [
-  ['alice', 'Send to Bob?', 'You’re Alice in Codex CLI. Review the question before it leaves your computer.', question, 'Send question'],
-  ['bob', 'Let Claude read it?', 'Now you’re Bob. You can review the message before your model sees it.', question, 'Allow reading'],
-  ['bob', 'Send this reply?', 'Claude Code has drafted an answer. Check the exact text before sending it to Alice.', reply, 'Send reply'],
-  ['alice', 'Read the answer?', 'Back on Alice’s computer, you decide if Codex can read Bob’s reply.', reply, 'Allow reading'],
-  ['alice', 'Answer received', 'Codex can now use the reply in Alice’s original project.', reply, 'Try again'],
-];
-const stopped = [
-  'The question stayed on Alice’s computer.',
-  'Claude never saw the question. Alice receives a decline.',
-  'The draft stayed with Bob. He can ask Claude for a revision.',
-  'Codex never saw the reply.',
-];
+const pairs = document.querySelector('.pairs');
+const clientNames = { codex: 'Codex CLI', claude: 'Claude Code' };
+const languageLink = document.querySelector('.languages a:not([aria-current])');
 let index = 0;
-function render(rejected = false) {
-  const [peer, heading, context, text, next] = steps[index];
-  const done = rejected || index === steps.length - 1;
+let declined = false;
+
+function selectPair(button) {
+  for (const choice of pairs.children) {
+    choice.setAttribute('aria-pressed', String(choice === button));
+  }
+  figure.dataset.pair = button.value;
+  const target = new URL(languageLink.href);
+  target.searchParams.set('pair', button.value);
+  languageLink.href = target.href;
+  if (!example.hidden) render(declined, false);
+}
+
+const requested = new URLSearchParams(location.search).get('pair');
+for (const choice of pairs.children) {
+  choice.addEventListener('click', () => selectPair(choice));
+  if (choice.value === requested) selectPair(choice);
+}
+pairs.hidden = false;
+
+function render(rejected = false, moveFocus = true) {
+  declined = rejected;
+  const [sender, receiver] = figure.dataset.pair.split('-');
+  const [heading, context, next, stopped] = labels.steps[index].map(line =>
+    line.replaceAll('{sender}', clientNames[sender]).replaceAll('{receiver}', clientNames[receiver]));
+  const total = labels.steps.length - 1;
+  const done = rejected || index === total;
+  const peer = index === 1 || index === 2 ? 'bob' : 'alice';
   hero.dataset.peer = rejected ? 'declined' : peer;
-  title.textContent = rejected ? 'Declined' : heading;
-  document.querySelector('#context').textContent = rejected ? stopped[index] : context;
-  document.querySelector('#stage').textContent = done ? 'Demo complete' : 'Local demo · ' + (index + 1) + ' / 4';
+  title.textContent = rejected ? labels.declined : heading;
+  document.querySelector('#context').textContent = rejected ? stopped : context;
+  document.querySelector('#stage').textContent = done ? labels.complete : labels.progress + ' · ' + (index + 1) + ' / ' + total;
   const message = document.querySelector('#message');
-  message.textContent = text;
+  message.textContent = index < 2 ? labels.question : labels.answer;
   message.hidden = rejected;
-  yes.textContent = rejected ? 'Try again' : next;
-  no.textContent = done ? 'Close demo' : 'Decline';
+  yes.textContent = done ? labels.again : next;
+  no.textContent = done ? labels.close : labels.decline;
   yes.onclick = () => {
     index = done ? 0 : index + 1;
     render();
   };
   no.onclick = done ? closeDemo : () => render(true);
-  title.focus({ preventScroll: true });
+  if (moveFocus) title.focus({ preventScroll: true });
 }
 function closeDemo() {
   delete hero.dataset.peer;
@@ -108,7 +122,7 @@ copy.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(command);
     if (code.textContent !== command) return;
-    statusMessage.textContent = "Install command copied.";
+    statusMessage.textContent = labels.copied;
     copyIcon.setAttribute("href", "#check");
     setTimeout(() => copyIcon.setAttribute("href", "#copy"), 1800);
   } catch {
@@ -116,6 +130,6 @@ copy.addEventListener("click", async () => {
     range.selectNodeContents(code);
     getSelection().removeAllRanges();
     getSelection().addRange(range);
-    statusMessage.textContent = "Clipboard unavailable. Copy the selected command manually.";
+    statusMessage.textContent = labels.manual;
   }
 });
