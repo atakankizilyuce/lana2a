@@ -55,11 +55,37 @@ jobs:
             echo "scm_args=-Dsonar.scm.disabled=true -Dsonar.scm.exclusions.disabled=true -Dsonar.scm.revision=$GITHUB_SHA" >> "$GITHUB_ENV"
           fi
       - name: Analyze and wait for the quality gate
+        id: analysis
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: ${{ env.region_arg }} ${{ env.scm_args }}
+      - name: Show public quality gate conditions and finding locations
+        if: ${{ !cancelled() && steps.analysis.outcome != 'skipped' && (vars.SONAR_REGION || 'eu') == 'eu' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SCAN_RESULT: ${{ steps.analysis.outcome }}
+        run: |
+          project='atakankizilyuce_lana2a'
+          query=()
+          if [[ -n "$PR_NUMBER" ]]; then query+=(--data-urlencode "pullRequest=$PR_NUMBER"); fi
+          sonar_report() {
+            curl -fsS --max-time 15 --get "https://sonarcloud.io/api/$1" \
+              --data-urlencode "$2=$project" "${query[@]}" "${@:3}"
+          }
+          sonar_report qualitygates/project_status projectKey | jq -c '
+            .projectStatus | {status}, (.conditions[] |
+              {metricKey,status,comparator,errorThreshold,actualValue})
+          ' || echo "::notice::Public gate conditions unavailable."
+          if [[ "$SCAN_RESULT" == failure ]]; then
+            sonar_report issues/search componentKeys -d resolved=false -d ps=100 | jq -c '
+              .issues[] | {rule,component,line,message}
+            ' || echo "::notice::Public issue details unavailable."
+            sonar_report hotspots/search projectKey -d status=TO_REVIEW -d ps=100 | jq -c '
+              .hotspots[] | {securityCategory,component,line}
+            ' || echo "::notice::Public hotspot details unavailable."
+          fi
       - name: Report public main branch metrics
         if: ${{ success() && github.ref == 'refs/heads/main' && (vars.SONAR_REGION || 'eu') == 'eu' }}
         run: |
