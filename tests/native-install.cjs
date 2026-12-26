@@ -63,9 +63,20 @@ function useTemporaryKeychain() {
 
 function install() {
   // Choose the first eligible adapter. Never start discovery or the MCP server.
+  // Use a regular file for the prompt across both Node and Go child processes.
+  const inputPath = path.join(home, 'adapter.txt');
+  fs.writeFileSync(inputPath, '1\n');
+  const input = fs.openSync(inputPath, 'r');
   const result = spawnSync(process.execPath, ['scripts/bootstrap.cjs', 'codex', '--name', 'smoke'],
-    { ...limits, input: '1\n' });
-  if (result.error) throw result.error;
+    { ...limits, timeout: windows ? limits.timeout : 35000, stdio: [input, 'pipe', 'pipe'] });
+  fs.closeSync(input);
+  if (result.error) {
+    console.error(result.stderr);
+    console.error('Installed binary, created profile folder, saved vault, registered MCP:',
+      [binary, profile, path.join(profile, 'state.vault'), config].map(file => fs.existsSync(file)));
+    if (!windows) console.error(run('ps', '-axo', 'comm').split('\n').filter(line => /\/(security|go|lana2a)$/.test(line)));
+    throw result.error;
+  }
   if (result.status === 1 && result.stderr.includes('no eligible adapters, connect to a private IPv4 LAN')) {
     console.warn('::warning::No private multicast adapter. Testing init and setup reuse without automatic adapter selection.');
     const [adapter] = Object.keys(os.networkInterfaces());
