@@ -50,22 +50,37 @@ update();
 
 const copy = document.querySelector(".copy");
 const code = document.querySelector("code");
-if (navigator.clipboard) {
-  copy.hidden = false;
-  copy.addEventListener("click", async () => {
-    const status = document.querySelector('[role="status"]');
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      status.textContent = "Clone command copied.";
-      const icon = copy.querySelector("use");
-      icon.setAttribute("href", "#check");
-      setTimeout(() => icon.setAttribute("href", "#copy"), 1800);
-    } catch {
-      const range = new Range();
-      range.selectNodeContents(code);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      status.textContent = "Clipboard unavailable. Copy the selected command manually.";
+const clients = document.querySelector(".clients");
+const clientButtons = clients.querySelectorAll("button");
+const statusMessage = document.querySelector('[role="status"]');
+const copyIcon = copy.querySelector("use");
+
+clients.hidden = false;
+for (const choice of clientButtons) {
+  choice.addEventListener("click", () => {
+    for (const button of clientButtons) {
+      button.setAttribute("aria-pressed", String(button === choice));
     }
+    code.querySelector("strong").textContent = choice.value;
+    copyIcon.setAttribute("href", "#copy");
+    statusMessage.textContent = "";
   });
 }
+
+copy.hidden = false;
+copy.addEventListener("click", async () => {
+  const command = code.textContent;
+  try {
+    await navigator.clipboard.writeText(command);
+    if (code.textContent !== command) return;
+    statusMessage.textContent = "Install command copied.";
+    copyIcon.setAttribute("href", "#check");
+    setTimeout(() => copyIcon.setAttribute("href", "#copy"), 1800);
+  } catch {
+    const range = new Range();
+    range.selectNodeContents(code);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    statusMessage.textContent = "Clipboard unavailable. Copy the selected command manually.";
+  }
+});

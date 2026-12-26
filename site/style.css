@@ -220,9 +220,14 @@ figcaption { margin-top: 32px; justify-content: center; gap: 16px; font-size: 14
 .setup a { color: var(--green); font-weight: 620 }
 .setup a:hover { text-decoration: underline }
 .setup svg { width: 16px; height: 16px; vertical-align: middle }
+.clients { display: flex; gap: 4px; margin-bottom: 9px }
+.clients button { padding: 10px 16px; border-radius: 8px; font-size: .93rem; font-weight: 600 }
+.clients button:hover { background: #ededeb }
+.clients button[aria-pressed="true"] { background: var(--ink); color: white }
 .code { padding: 14px 16px 14px 21px; border: 1px solid #dcddd8; border-radius: 12px; background: #f1f2ed; gap: 12px; justify-content: space-between }
 code { font: 500 .86rem/1.6 var(--mono); overflow-wrap: anywhere }
-.copy { border: 0; border-radius: 8px; flex-shrink: 0 }
+code strong { color: var(--green) }
+.copy { width: 44px; height: 44px; border: 0; border-radius: 8px; flex-shrink: 0 }
 .copy:hover { background: #e2e6dc }
 footer { border-top: 1px solid var(--line) }
 footer .wrap { padding-block: 28px }
@@ -278,7 +283,9 @@ footer a { color: var(--ink) }
   figcaption { flex-direction: column; gap: 6px; margin-top: 26px }
   figcaption>span { font-size: .78rem }
   .setup { display: block; padding-block: 40px }
-  .code { margin-top: 22px; padding: 10px 12px }
+  .clients { margin-top: 22px }
+  .code { padding: 12px; gap: 6px }
+  code { font-size: .79rem }
   .setup .note { font-size: .9rem }
   footer .wrap { flex-direction: column-reverse; gap: 14px }
   footer nav { flex-wrap: wrap; justify-content: center; gap: 12px }

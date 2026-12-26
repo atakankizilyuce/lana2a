@@ -140,15 +140,20 @@
     <section class="setup wrap" id="setup" aria-labelledby="setup-title">
       <div>
         <h2 id="setup-title">Pair two computers.</h2>
-        <p>Install on Windows, macOS or Linux with Go 1.26 and an unlocked keyring. Pair with a single-use invite on the same private IPv4 subnet.</p>
+        <p>Use the same private IPv4 subnet. Run setup on each computer with Node.js 22+, npm and an unlocked keyring. If needed, setup asks before downloading a temporary copy of Go 1.26.12.</p>
         <a href="https://github.com/atakankizilyuce/lana2a#install">Follow the setup guide <svg aria-hidden="true"><use href="#out"/></svg></a>
       </div>
       <div>
-        <div class="code">
-          <code>git clone https://github.com/<wbr>atakankizilyuce/lana2a.git</code>
-          <button type="button" class="copy" aria-label="Copy clone command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        <div class="clients" role="group" aria-label="Choose your client" hidden>
+          <button type="button" value="codex" aria-pressed="true">Codex CLI</button>
+          <button type="button" value="claude" aria-pressed="false">Claude Code</button>
         </div>
-        <p class="note">The alpha builds from source. Use sample data. Your client may send approved content to a cloud model. <a href="https://github.com/atakankizilyuce/lana2a/blob/main/SECURITY.md">Security guide</a></p>
+        <noscript>For Claude Code, replace the final word “codex” with “claude”.</noscript>
+        <div class="code">
+          <code>npx https://codeload.github.com/<wbr>atakankizilyuce/<wbr>lana2a/tar.gz/<wbr>refs/heads/main <strong>codex</strong></code>
+          <button type="button" class="copy" aria-label="Copy install command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <p class="note">Use sample data in this alpha. Your client may send approved content to a cloud model. <a href="https://github.com/atakankizilyuce/lana2a/blob/main/SECURITY.md">Security guide</a></p>
         <span class="sr" role="status"></span>
       </div>
     </section>
