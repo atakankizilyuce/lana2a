@@ -18,7 +18,7 @@ trap 'rm -rf "$stage"' EXIT
 guides=(
   LICENSE NOTICE README.md README.tr.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
   VERSION go.mod sonar-project.properties docs/clients.md docs/install.md docs/sonarcloud.md
-  docs/readme/cli.png docs/readme/exchange.svg
+  docs/readme/cli.png docs/readme/cli.tr.png docs/readme/exchange.svg docs/readme/exchange.tr.svg
 )
 for file in "${guides[@]}"; do
   install -Dm644 "$file" "$stage/$file"
