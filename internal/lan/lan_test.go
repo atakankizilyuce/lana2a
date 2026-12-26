@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
 	"net"
@@ -26,7 +27,7 @@ func key(t *testing.T) ed25519.PrivateKey {
 	return k
 }
 
-func testNode(t *testing.T, name string, addr string) *Node {
+func testNode(t *testing.T, name, addr string) *Node {
 	t.Helper()
 	k := key(t)
 	cert, err := certificate(k)
@@ -34,9 +35,9 @@ func testNode(t *testing.T, name string, addr string) *Node {
 		t.Fatal(err)
 	}
 	return &Node{
-		ctx: t.Context(), key: k, cert: cert,
+		done: t.Context().Done(), key: k, cert: cert,
 		prefix: netip.MustParsePrefix("192.168.1.2/24"),
-		self:   Peer{ID(k.Public().(ed25519.PublicKey)), name, "frontend", addr},
+		self:   Peer{ID(k.Public().(ed25519.PublicKey)), name, "frontend", addr, string(cert.Certificate[0])},
 		peers:  make(map[Peer]time.Time),
 	}
 }
@@ -112,11 +113,87 @@ func TestFrames(t *testing.T) {
 	}
 }
 
+func TestPinnedBeacon(t *testing.T) {
+	client := testNode(t, "alice", "192.168.1.2:42851")
+	server := testNode(t, strings.Repeat("b", 40), "192.168.1.3:57238")
+	server.self.Project = strings.Repeat("p", 40)
+	if len(server.beacon(time.Now())) > maxDatagram {
+		t.Fatal("certificate and labels exceed the discovery packet budget")
+	}
+	peer := server.self
+	peer.certificate = client.self.certificate
+	if _, err := client.clientConfig(peer); err == nil {
+		t.Fatal("accepted a different identity's certificate")
+	}
+	peer.certificate = ""
+	if _, err := client.clientConfig(peer); err == nil {
+		t.Fatal("accepted a missing certificate")
+	}
+}
+
+func acceptExchange(t *testing.T, server *Node) (string, <-chan struct{}) {
+	t.Helper()
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c, err := listener.AcceptTCP()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer c.Close()
+		server.handle(t.Context(), c, server.tlsConfig(server.self.Project, ""))
+	}()
+	return listener.Addr().String(), done
+}
+
+func exchange(addr string, cfg *tls.Config) ([]byte, error) {
+	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp4", addr, cfg)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
+	if err := writeFrame(conn, []byte("hello")); err != nil {
+		return nil, err
+	}
+	return readFrame(conn)
+}
+
+func exchangeConfig(t *testing.T, tc string, client, server *Node) *tls.Config {
+	t.Helper()
+	peer := server.self
+	switch tc {
+	case "wrong-key":
+		peer = client.self
+	case "stale-project":
+		peer.Project = "backend"
+	}
+	cfg, err := client.clientConfig(peer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch tc {
+	case "missing-client-cert":
+		cfg.Certificates = nil
+	case "wrong-name":
+		cfg.ServerName = "other.invalid"
+	case "untrusted-server":
+		cfg.RootCAs = x509.NewCertPool()
+	}
+	return cfg
+}
+
 // Exercise the real TLS server on loopback without exposing a port to the LAN.
 func TestAuthenticatedExchange(t *testing.T) {
 	client := testNode(t, "alice", "")
 	server := testNode(t, "bob", "")
-	for _, tc := range []string{"valid", "wrong-key", "missing-client-cert", "stale-project", "rejected", "oversized-reply"} {
+	for _, tc := range []string{"valid", "wrong-key", "wrong-name", "untrusted-server", "missing-client-cert", "stale-project", "rejected", "oversized-reply"} {
 		t.Run(tc, func(t *testing.T) {
 			called := false
 			server.handler = func(id string, data []byte) ([]byte, error) {
@@ -133,56 +210,30 @@ func TestAuthenticatedExchange(t *testing.T) {
 					return []byte("ack"), nil
 				}
 			}
-			listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer listener.Close()
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				c, e := listener.AcceptTCP()
-				if e != nil {
-					t.Error(e)
-					return
-				}
-				defer c.Close()
-				server.handle(c, server.tlsConfig(server.self.Project, ""))
-			}()
-			cfg := client.tlsConfig(server.self.Project, server.self.ID)
-			switch tc {
-			case "wrong-key":
-				cfg = client.tlsConfig(server.self.Project, client.self.ID)
-			case "stale-project":
-				cfg = client.tlsConfig("backend", server.self.ID)
-			case "missing-client-cert":
-				cfg.Certificates = nil
-			}
-			conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp4", listener.Addr().String(), cfg)
-			var reply []byte
-			if err == nil {
-				_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
-				if err = writeFrame(conn, []byte("hello")); err == nil {
-					reply, err = readFrame(conn)
-				}
-				conn.Close()
-			}
+			cfg := exchangeConfig(t, tc, client, server)
+			addr, done := acceptExchange(t, server)
+			reply, err := exchange(addr, cfg)
 			<-done
-			switch tc {
-			case "valid":
-				if !called || err != nil || string(reply) != "ack" {
-					t.Fatalf("exchange failed: %v %q", err, reply)
-				}
-			case "rejected", "oversized-reply":
-				if !called || !errors.Is(err, ErrRejected) {
-					t.Fatalf("unexpected rejection: %v", err)
-				}
-			default:
-				if called || err == nil {
-					t.Fatalf("unexpected exchange, called=%v err=%v", called, err)
-				}
-			}
+			checkExchange(t, tc, called, reply, err)
 		})
+	}
+}
+
+func checkExchange(t *testing.T, tc string, called bool, reply []byte, err error) {
+	t.Helper()
+	switch tc {
+	case "valid":
+		if !called || err != nil || string(reply) != "ack" {
+			t.Fatalf("exchange failed: %v %q", err, reply)
+		}
+	case "rejected", "oversized-reply":
+		if !called || !errors.Is(err, ErrRejected) {
+			t.Fatalf("unexpected rejection: %v", err)
+		}
+	default:
+		if called || err == nil {
+			t.Fatalf("unexpected exchange, called=%v err=%v", called, err)
+		}
 	}
 }
 

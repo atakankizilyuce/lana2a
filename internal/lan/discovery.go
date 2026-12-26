@@ -1,7 +1,9 @@
 package lan
 
 import (
+	"context"
 	"crypto/ed25519"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"net"
@@ -24,12 +26,12 @@ var group = net.UDPAddr{IP: net.IPv4(239, 255, 76, 65), Port: 48620}
 // A signature binds the announced metadata to a key. It cannot establish
 // trust in the owner of that key. The TCP handshake verifies possession again.
 type announcement struct {
-	Protocol string
-	Key      []byte
-	Name     string
-	Project  string
-	Addr     string
-	Unix     int64
+	Protocol    string
+	Certificate []byte
+	Name        string
+	Project     string
+	Addr        string
+	Unix        int64
 }
 
 const protocol = "lana2a/1"
@@ -57,7 +59,7 @@ func multicast(ifi *net.Interface) (*ipv4.PacketConn, error) {
 }
 
 func (n *Node) beacon(now time.Time) []byte {
-	a := announcement{protocol, n.key.Public().(ed25519.PublicKey), n.self.Name, n.self.Project, n.self.Addr, now.Unix()}
+	a := announcement{protocol, n.cert.Certificate[0], n.self.Name, n.self.Project, n.self.Addr, now.Unix()}
 	body, _ := json.Marshal(a)
 	return append(ed25519.Sign(n.key, body), body...)
 }
@@ -69,21 +71,21 @@ func (n *Node) advertise() {
 		packet := n.beacon(time.Now())
 		_, _ = n.discovery.WriteTo(packet, nil, &group)
 		select {
-		case <-n.ctx.Done():
+		case <-n.done:
 			return
 		case <-t.C:
 		}
 	}
 }
 
-func (n *Node) receive() {
+func (n *Node) receive(ctx context.Context) {
 	p := n.discovery
 	buf := make([]byte, maxDatagram+1)
 	for {
 		size, cm, from, err := p.ReadFrom(buf)
 		if err != nil {
 			// Windows can return a socket error on an oversized datagram.
-			if errors.Is(err, net.ErrClosed) || n.ctx.Err() != nil {
+			if errors.Is(err, net.ErrClosed) || ctx.Err() != nil {
 				return
 			}
 			continue
@@ -102,18 +104,29 @@ func (n *Node) observe(packet []byte, source netip.Addr, now time.Time) {
 	body := packet[ed25519.SignatureSize:]
 	var a announcement
 	if json.Unmarshal(body, &a) != nil || a.Protocol != protocol || a.Addr == n.self.Addr ||
-		!label.MatchString(a.Name) || !label.MatchString(a.Project) || len(a.Key) != ed25519.PublicKeySize {
+		!label.MatchString(a.Name) || !label.MatchString(a.Project) {
 		return
 	}
 	addr, err := netip.ParseAddrPort(a.Addr)
 	if err != nil || addr.Addr() != source || addr.Port() == 0 {
 		return
 	}
-	// Permit modest host clock skew while limiting replay of stale routes.
-	if a.Unix < now.Unix()-120 || a.Unix > now.Unix()+120 || !ed25519.Verify(a.Key, body, packet[:ed25519.SignatureSize]) {
+	cert, err := x509.ParseCertificate(a.Certificate)
+	if err != nil {
 		return
 	}
-	peer := Peer{ID(a.Key), a.Name, a.Project, a.Addr}
+	key, ok := cert.PublicKey.(ed25519.PublicKey)
+	if !ok {
+		return
+	}
+	// Permit modest host clock skew while limiting replay of stale routes.
+	if a.Unix < now.Unix()-120 || a.Unix > now.Unix()+120 || !ed25519.Verify(key, body, packet[:ed25519.SignatureSize]) {
+		return
+	}
+	n.remember(Peer{ID(key), a.Name, a.Project, a.Addr, string(a.Certificate)}, now)
+}
+
+func (n *Node) remember(peer Peer, now time.Time) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if len(n.peers) >= maxPeers {

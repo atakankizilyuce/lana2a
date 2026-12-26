@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	peerName               = "peer.lana2a.invalid"
 	maxSize                = 2 << 20
 	maxConnections         = 16
 	exchangeTimeout        = 10 * time.Second
@@ -31,6 +32,7 @@ var ErrRejected = errors.New("peer rejected request")
 func certificate(key ed25519.PrivateKey) (tls.Certificate, error) {
 	now := time.Now()
 	template := &x509.Certificate{
+		DNSNames:    []string{peerName},
 		NotBefore:   now.Add(-5 * time.Minute),
 		NotAfter:    now.AddDate(1, 0, 0),
 		KeyUsage:    x509.KeyUsageDigitalSignature,
@@ -43,9 +45,27 @@ func certificate(key ed25519.PrivateKey) (tls.Certificate, error) {
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, nil
 }
 
-// Configuration for one connection. There is no DNS name or CA. The project
-// goes in ALPN so that a stale port cannot deliver to another project sharing
-// this device's key. The TLS 1.3 handshake proves possession of the key.
+// Only the signed beacon's certificate may establish a server chain. The
+// reserved name is checked by TLS and never resolved. VerifyConnection also
+// checks the pinned Ed25519 identity, independently of chain validation.
+func (n *Node) clientConfig(peer Peer) (*tls.Config, error) {
+	cert, err := x509.ParseCertificate([]byte(peer.certificate))
+	if err != nil {
+		return nil, fmt.Errorf("invalid peer certificate: %w", err)
+	}
+	key, ok := cert.PublicKey.(ed25519.PublicKey)
+	if !ok || ID(key) != peer.ID {
+		return nil, errors.New("unrecognized server key")
+	}
+	cfg := n.tlsConfig(peer.Project, peer.ID)
+	cfg.RootCAs = x509.NewCertPool()
+	cfg.RootCAs.AddCert(cert)
+	cfg.ServerName = peerName
+	return cfg, nil
+}
+
+// Bind the project to ALPN so a stale port cannot deliver to another project
+// sharing this device's key. TLS 1.3 proves possession of the key.
 func (n *Node) tlsConfig(project, expectedID string) *tls.Config {
 	alpn := protocol + "/" + project
 	return &tls.Config{
@@ -54,7 +74,6 @@ func (n *Node) tlsConfig(project, expectedID string) *tls.Config {
 		NextProtos:             []string{alpn},
 		SessionTicketsDisabled: true,
 		ClientAuth:             tls.RequireAnyClientCert,
-		InsecureSkipVerify:     true, // Custom raw-key pin in VerifyConnection replaces DNS/PKI.
 		VerifyConnection: func(s tls.ConnectionState) error {
 			if len(s.PeerCertificates) != 1 || s.NegotiatedProtocol != alpn {
 				return errors.New("missing peer identity or wrong project")
@@ -73,7 +92,7 @@ func (n *Node) tlsConfig(project, expectedID string) *tls.Config {
 	}
 }
 
-func (n *Node) serve() {
+func (n *Node) serve(ctx context.Context) {
 	config := n.tlsConfig(n.self.Project, "")
 	slots := make(chan struct{}, maxConnections)
 	for {
@@ -91,9 +110,9 @@ func (n *Node) serve() {
 			n.wg.Go(func() {
 				defer func() { <-slots }()
 				defer conn.Close()
-				stop := context.AfterFunc(n.ctx, func() { conn.Close() })
+				stop := context.AfterFunc(ctx, func() { conn.Close() })
 				defer stop()
-				n.handle(conn, config)
+				n.handle(ctx, conn, config)
 			})
 		default:
 			conn.Close()
@@ -101,12 +120,12 @@ func (n *Node) serve() {
 	}
 }
 
-func (n *Node) handle(conn *net.TCPConn, config *tls.Config) {
+func (n *Node) handle(ctx context.Context, conn *net.TCPConn, config *tls.Config) {
 	if ipv4.NewConn(conn).SetTTL(1) != nil || conn.SetDeadline(time.Now().Add(exchangeTimeout)) != nil {
 		return
 	}
 	stream := tls.Server(conn, config)
-	if stream.HandshakeContext(n.ctx) != nil {
+	if stream.HandshakeContext(ctx) != nil {
 		return
 	}
 	defer stream.Close()
@@ -123,30 +142,49 @@ func (n *Node) handle(conn *net.TCPConn, config *tls.Config) {
 	_ = writeFrame(stream, response)
 }
 
+func (n *Node) destination(peer Peer) (netip.AddrPort, error) {
+	endpoint, err := netip.ParseAddrPort(peer.Addr)
+	if err != nil || endpoint.Port() == 0 || !n.onLAN(endpoint.Addr()) {
+		return netip.AddrPort{}, errors.New("peer outside selected private IPv4 LAN")
+	}
+	if len(peer.ID) != 64 || !label.MatchString(peer.Project) {
+		return netip.AddrPort{}, errors.New("expected peer ID and project are required")
+	}
+	if _, err := hex.DecodeString(peer.ID); err != nil {
+		return netip.AddrPort{}, errors.New("invalid peer ID")
+	}
+	return endpoint, nil
+}
+
 // Do exchanges a single message with the expected peer. Only the numeric
 // address is dialed. No proxy, URL, or resolver configuration is consulted.
 func (n *Node) Do(ctx context.Context, peer Peer, data []byte) ([]byte, error) {
-	if err := n.ctx.Err(); err != nil {
+	select {
+	case <-n.done:
+		return nil, context.Canceled
+	default:
+	}
+	endpoint, err := n.destination(peer)
+	if err != nil {
 		return nil, err
-	}
-	endpoint, err := netip.ParseAddrPort(peer.Addr)
-	if err != nil || endpoint.Port() == 0 || !n.onLAN(endpoint.Addr()) {
-		return nil, errors.New("peer outside selected private IPv4 LAN")
-	}
-	if len(peer.ID) != 64 || !label.MatchString(peer.Project) {
-		return nil, errors.New("expected peer ID and project are required")
-	}
-	if _, err := hex.DecodeString(peer.ID); err != nil {
-		return nil, errors.New("invalid peer ID")
 	}
 	if len(data) > maxSize {
 		return nil, errors.New("LAN request exceeds 2 MiB")
 	}
 
+	cfg, err := n.clientConfig(peer)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, exchangeTimeout)
 	defer cancel()
-	stop := context.AfterFunc(n.ctx, cancel)
-	defer stop()
+	go func() {
+		select {
+		case <-n.done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	dialer := net.Dialer{LocalAddr: &net.TCPAddr{IP: n.prefix.Addr().AsSlice()}}
 	conn, err := dialer.DialContext(ctx, "tcp4", endpoint.String())
 	if err != nil {
@@ -158,7 +196,7 @@ func (n *Node) Do(ctx context.Context, peer Peer, data []byte) ([]byte, error) {
 	if err := ipv4.NewConn(conn).SetTTL(1); err != nil {
 		return nil, err
 	}
-	stream := tls.Client(conn, n.tlsConfig(peer.Project, peer.ID))
+	stream := tls.Client(conn, cfg)
 	if err := stream.HandshakeContext(ctx); err != nil {
 		return nil, fmt.Errorf("LAN handshake: %w", err)
 	}
