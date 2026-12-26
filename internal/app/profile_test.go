@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -56,6 +57,16 @@ func TestInitPreservesUnusableKeyringEntry(t *testing.T) {
 	}
 }
 
+func blockLockPath(t *testing.T, path string) {
+	t.Helper()
+	// macOS permits locks on directories. A self-referencing link fails to open on Unix.
+	if runtime.GOOS == "windows" {
+		check(t, os.Mkdir(path, 0700))
+		return
+	}
+	check(t, os.Symlink(filepath.Base(path), path))
+}
+
 func TestProfileLayoutConflict(t *testing.T) {
 	for _, name := range []string{".", "Share", "Received", "state.lock"} {
 		t.Run(name, func(t *testing.T) {
@@ -63,14 +74,14 @@ func TestProfileLayoutConflict(t *testing.T) {
 			path := filepath.Join(dir, name)
 			check(t, os.MkdirAll(filepath.Dir(path), 0700))
 			if name == "state.lock" {
-				check(t, os.Mkdir(path, 0700))
+				blockLockPath(t, path)
 			} else {
 				check(t, os.WriteFile(path, []byte("existing"), 0600))
 			}
 			if err := Init("alice", "test"); err == nil {
 				t.Fatal("initialized over an incompatible path")
 			}
-			if _, err := os.Stat(path); err != nil {
+			if _, err := os.Lstat(path); err != nil {
 				t.Fatal("conflicting path removed", err)
 			}
 		})
@@ -107,11 +118,11 @@ func TestSessionAndVaultLocksMustBeUsable(t *testing.T) {
 	if _, _, err := a.Vault.Claim("bad label"); err == nil {
 		t.Fatal("reserved an invalid alias")
 	}
-	check(t, os.Mkdir(filepath.Join(a.Vault.dir, "session-api.lock"), 0700))
+	blockLockPath(t, filepath.Join(a.Vault.dir, "session-api.lock"))
 	if _, _, err := a.Vault.Claim("api"); err == nil {
 		t.Fatal("ignored unreadable session lock")
 	}
-	check(t, os.Mkdir(filepath.Join(a.Vault.dir, "state.lock"), 0700))
+	blockLockPath(t, filepath.Join(a.Vault.dir, "state.lock"))
 	if _, err := a.Vault.Load(); err == nil {
 		t.Fatal("read a vault without a usable lock")
 	}
