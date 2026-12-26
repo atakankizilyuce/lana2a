@@ -62,6 +62,7 @@ jobs:
           sh scripts/notices.sh > "$RUNNER_TEMP/THIRD_PARTY.txt"
       - name: Verify first install, native keyring and Codex registration
         if: runner.os == 'Windows' || runner.os == 'macOS'
+        timeout-minutes: 5
         env:
           LANA2A_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: node tests/native-install.cjs
