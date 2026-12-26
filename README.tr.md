@@ -4,6 +4,7 @@
 
 **Terminalinden çıkmadan ekip arkadaşının yapay zekâ asistanına soru sor.** Codex CLI ve Claude Code, özel bir yerel ağ üzerinden doğrudan soru, kod parçacığı ve dosya paylaşabilir. Varsayılan ayarlarda herkes kendi modelinin okuyacağı ve göndereceği içeriği onaylar.
 
+[![LANA2A web sitesini Türkçe aç](https://img.shields.io/badge/Web%20sitesi-T%C3%BCrk%C3%A7e-166B57)](https://atakankizilyuce.github.io/lana2a/tr/)
 [![Testler · main][ci-badge]](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
 [![Kod analizi · main][sonarcloud-badge]](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
 [![Son kararlı sürüm][stable-badge]](https://github.com/atakankizilyuce/lana2a/releases)
