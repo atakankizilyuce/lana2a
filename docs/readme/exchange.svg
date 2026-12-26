@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 424" width="1080" height="424" role="img" aria-labelledby="title desc">
+  <title id="title">LANA2A · An example exchange between two coding agents</title>
+  <desc id="desc">Alice approves a question in Codex CLI. Bob approves reading it and returning a reply from Claude Code. Alice reviews the answer. The two computers communicate directly over their local network.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2=".2">
+      <stop stop-color="#0a2029"/>
+      <stop offset=".5" stop-color="#0b1826"/>
+      <stop offset="1" stop-color="#181d37"/>
+    </linearGradient>
+    <pattern id="mesh" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cfe7ff" opacity=".12"/>
+    </pattern>
+    <path id="tick" d="M0 6l5 5L16 0" fill="none" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #edf4fc; }
+      .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; }
+      .mint { fill: #63ead3; }
+      .iris { fill: #c1afff; }
+      .muted { fill: #b0c2d4; }
+      .step { font-size: 20px; font-weight: 600; }
+      .body { font-size: 25px; }
+      .packet { opacity: 0; }
+      @media (prefers-reduced-motion: no-preference) {
+        .s1 { animation: focus 10s infinite; }
+        .s2 { animation: focus 10s -7.5s infinite; }
+        .s3 { animation: focus 10s -5s infinite; }
+        .s4 { animation: focus 10s -2.5s infinite; }
+        .out { animation: question 10s infinite; }
+        .in { animation: answer 10s infinite; }
+      }
+      @keyframes focus { 0%,22%,100% {opacity:1} 25%,97% {opacity:.68} }
+      @keyframes question {
+        0%,12% {opacity:0;transform:translateX(0)}
+        14% {opacity:1;transform:translateX(0)}
+        25% {opacity:1;transform:translateX(138px)}
+        27%,100% {opacity:0;transform:translateX(138px)}
+      }
+      @keyframes answer {
+        0%,62% {opacity:0;transform:translateX(0)}
+        64% {opacity:1;transform:translateX(0)}
+        75% {opacity:1;transform:translateX(-138px)}
+        77%,100% {opacity:0;transform:translateX(-138px)}
+      }
+    </style>
+  </defs>
+  <rect width="1080" height="424" rx="22" fill="url(#background)"/>
+  <rect width="1080" height="424" rx="22" fill="url(#mesh)"/>
+  <g transform="translate(37 31)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M32 0H8Q0 0 0 8V40L10 31H24L33 22M12 10l6 6-6 6" stroke="#63ead3"/>
+    <path d="M26 40H50Q58 40 58 32V0L48 9H34L25 18M46 30l-6-6 6-6" stroke="#c1afff"/>
+  </g>
+  <text x="112" y="68" font-size="47" font-weight="750" letter-spacing="1">LAN<tspan class="mint">A2A</tspan></text>
+  <g transform="translate(779 39)" fill="none" stroke="#b0c2d4" stroke-width="2.5">
+    <path d="M3 10V7a7 7 0 0 1 14 0v3"/>
+    <rect y="10" width="20" height="15" rx="3"/>
+  </g>
+  <text x="1041" y="59" text-anchor="end" class="mono muted" font-size="19">End-to-end encrypted</text>
+  <g transform="translate(36 106)">
+    <rect width="422" height="200" rx="16" fill="#102b34" stroke="#2c605f" stroke-width="1.5"/>
+    <circle cx="30" cy="35" r="6" class="mint"/>
+    <text x="49" y="43" font-size="23" font-weight="650">Codex CLI</text>
+    <text x="394" y="42" text-anchor="end" class="mono mint" font-size="19">@alice/web</text>
+    <path d="M0 68H422" stroke="#2c5056"/>
+    <text x="26" y="108" class="body">What status does checkout</text>
+    <text x="26" y="144" class="body">return for an expired cart?</text>
+  </g>
+  <g transform="translate(622 106)">
+    <rect width="422" height="200" rx="16" fill="#212846" stroke="#534d7d" stroke-width="1.5"/>
+    <circle cx="30" cy="35" r="6" class="iris"/>
+    <text x="49" y="43" font-size="23" font-weight="650">Claude Code</text>
+    <text x="394" y="42" text-anchor="end" class="mono iris" font-size="19">@bob/api</text>
+    <path d="M0 68H422" stroke="#404469"/>
+    <text x="26" y="108" class="body">For expired carts, checkout</text>
+    <text x="26" y="144" class="body">returns <tspan class="mono iris" font-weight="bold">HTTP 410 Gone</tspan>.</text>
+  </g>
+  <g fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M458 180H616m-10-9 10 9-10 9" stroke="#439e9c"/>
+    <path d="M622 240H464m10-9-10 9 10 9" stroke="#8878c3"/>
+  </g>
+  <text x="540" y="218" text-anchor="middle" font-size="21" font-weight="bold" letter-spacing="2" class="mono muted">LAN</text>
+  <circle cx="470" cy="180" r="7" class="mint packet out"/>
+  <circle cx="610" cy="240" r="7" class="iris packet in"/>
+  <g transform="translate(42 358)" class="step">
+    <g class="s1">
+      <rect width="234" height="4" rx="2" class="mint"/>
+      <use href="#tick" x="1" y="23" stroke="#63ead3"/>
+      <text x="28" y="37">Alice sends</text>
+    </g>
+    <g class="s2" transform="translate(254)">
+      <rect width="234" height="4" rx="2" class="iris"/>
+      <use href="#tick" x="1" y="23" stroke="#c1afff"/>
+      <text x="28" y="37">Bob allows reading</text>
+    </g>
+    <g class="s3" transform="translate(508)">
+      <rect width="234" height="4" rx="2" class="iris"/>
+      <use href="#tick" x="1" y="23" stroke="#c1afff"/>
+      <text x="28" y="37">Bob approves reply</text>
+    </g>
+    <g class="s4" transform="translate(762)">
+      <rect width="234" height="4" rx="2" class="mint"/>
+      <use href="#tick" x="1" y="23" stroke="#63ead3"/>
+      <text x="28" y="37">Alice reviews</text>
+    </g>
+  </g>
+</svg>
