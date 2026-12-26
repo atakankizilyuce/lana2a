@@ -49,8 +49,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Test installer and plugin launchers
-        run: node --test scripts/bootstrap.test.cjs scripts/plugins.test.cjs
+      - name: Test installer, plugin launchers and repository settings
+        run: node --test scripts/bootstrap.test.cjs scripts/plugins.test.cjs scripts/configure-repo.test.cjs
       - run: go test -count=1 ./...
       - name: Smoke test CLI and dependency notices
         shell: bash
