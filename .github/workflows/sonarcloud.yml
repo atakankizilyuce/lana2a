@@ -1,7 +1,7 @@
 name: SonarQube Cloud
 on:
   push:
-    branches: [main]
+    branches: [main, feature/lana2a]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   scan:
     if: >-
-      ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
+      ${{ github.repository == 'atakankizilyuce/lana2a' &&
           (github.event_name != 'pull_request' ||
            (github.event.pull_request.head.repo.full_name == github.repository &&
             github.event.pull_request.user.login != 'dependabot[bot]')) }}
@@ -27,15 +27,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate cloud identifiers and credentials
+      - name: Check analysis token and region
         env:
-          ORG: ${{ vars.SONAR_ORGANIZATION }}
-          PROJECT: ${{ vars.SONAR_PROJECT_KEY }}
           REGION: ${{ vars.SONAR_REGION || 'eu' }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           [[ -n "$SONAR_TOKEN" ]] || { echo "::error::Missing SONAR_TOKEN"; exit 1; }
-          [[ "$ORG" =~ ^[a-zA-Z0-9_.-]+$ && "$PROJECT" =~ ^[a-zA-Z0-9_.:-]+$ ]]
           case "$REGION" in
             eu) echo "region_arg=" >> "$GITHUB_ENV" ;;
             us|au) echo "region_arg=-Dsonar.region=$REGION" >> "$GITHUB_ENV" ;;
@@ -55,7 +52,4 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
-          args: >-
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            ${{ env.region_arg }}
+          args: ${{ env.region_arg }}
