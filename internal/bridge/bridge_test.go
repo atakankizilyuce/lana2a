@@ -126,3 +126,19 @@ func TestInstallCodex(t *testing.T) {
 		t.Fatal("mutated configuration")
 	}
 }
+
+func TestRejectDuplicateRegistration(t *testing.T) {
+	b := New()
+	duplicate := func(method string, params, dst any) error {
+		if err := inventory(map[string]string{threadA: b.Instance()})(method, params, dst); err != nil {
+			return err
+		}
+		if s, ok := dst.(*status); ok {
+			s.Data = append(s.Data, s.Data[0])
+		}
+		return nil
+	}
+	if _, err := b.resolve(duplicate); err == nil {
+		t.Fatal("accepted duplicate MCP registrations")
+	}
+}

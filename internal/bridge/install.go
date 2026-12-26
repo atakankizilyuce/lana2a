@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -26,12 +28,55 @@ func Install(client string) error {
 		}
 		return installCodex(filepath.Join(home, "config.toml"), exe)
 	case "claude":
-		cmd := exec.Command("claude", "mcp", "add", "--scope", "user", "--transport", "stdio", "lana2a", "--", exe, "mcp", "claude")
+		path, err := claudeExecutable()
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(path, "mcp", "add", "--scope", "user", "--transport", "stdio", "lana2a", "--", exe, "mcp", "claude")
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
 	default:
 		return errors.New("choose codex or claude")
 	}
+}
+
+// Use native install locations, never the caller's PATH or working directory.
+// For other package managers the user must identify the trusted binary.
+func claudeExecutable() (string, error) {
+	if path := os.Getenv("LANA2A_CLAUDE_BIN"); path != "" {
+		if !validExecutable(path) {
+			return "", errors.New("LANA2A_CLAUDE_BIN must be an absolute path to a trusted executable")
+		}
+		return path, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	candidates := []string{filepath.Join(home, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "/usr/bin/claude"}
+	if runtime.GOOS == "windows" {
+		candidates = []string{filepath.Join(home, ".local", "bin", "claude.exe")}
+	}
+	for _, path := range candidates {
+		if validExecutable(path) {
+			return path, nil
+		}
+	}
+	return "", errors.New("Claude Code not found in standard locations; set LANA2A_CLAUDE_BIN to the trusted absolute executable path")
+}
+
+func validExecutable(path string) bool {
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(filepath.Ext(path), ".exe")
+	}
+	return info.Mode().Perm()&0111 != 0 && info.Mode().Perm()&0002 == 0
 }
 
 // Codex's mcp add command only supports static environment values. Forward

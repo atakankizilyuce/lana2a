@@ -139,31 +139,48 @@ func (b *Binding) resolve(call func(string, any, any) error) (string, error) {
 	b.mu.Unlock()
 	var match string
 	for _, tid := range list.Data {
-		if !uuid.MatchString(tid) || (bound != "" && tid != bound) {
-			continue
-		}
-		var result status
-		// Threads running without LANA2A can return an unknown-server error.
-		if err := call("mcpServerStatus/list", map[string]string{"threadId": tid, "serverName": "lana2a"}, &result); err != nil {
-			if errors.Is(err, errRequest) {
-				continue
-			}
+		found, err := b.matches(call, tid, bound)
+		if err != nil {
 			return "", err
 		}
-		for _, s := range result.Data {
-			if s.Name != "lana2a" || s.Tools.Inbox.Meta.Instance != b.instance {
-				continue
-			}
-			if match != "" {
-				return "", errors.New("ambiguous Codex session")
-			}
-			match = tid
+		if !found {
+			continue
 		}
+		if match != "" {
+			return "", errors.New("ambiguous Codex session")
+		}
+		match = tid
 	}
 	if match == "" {
 		return "", errors.New("this LANA2A instance is not attached to a loaded Codex thread")
 	}
 	return match, b.Bind(match)
+}
+
+func (b *Binding) matches(call func(string, any, any) error, tid, bound string) (bool, error) {
+	if !uuid.MatchString(tid) || (bound != "" && tid != bound) {
+		return false, nil
+	}
+	var result status
+	err := call("mcpServerStatus/list", map[string]string{"threadId": tid, "serverName": "lana2a"}, &result)
+	// Threads running without LANA2A can return an unknown-server error.
+	if errors.Is(err, errRequest) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for _, s := range result.Data {
+		if s.Name != "lana2a" || s.Tools.Inbox.Meta.Instance != b.instance {
+			continue
+		}
+		if found {
+			return false, errors.New("duplicate LANA2A registration")
+		}
+		found = true
+	}
+	return found, nil
 }
 
 type session struct {
