@@ -40,19 +40,29 @@ a,button { text-decoration: none; color: inherit; transition: color .18s, backgr
 button { cursor: pointer; padding: 0; background: none; font: inherit; border: 0 }
 button:hover,a:hover { color: var(--blue) }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
-a svg,button svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; vertical-align: middle }
+a svg,button svg {
+  --icon-size: max(16px, 1.125em);
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  vertical-align: middle;
+}
 header,nav,.brand,.actions,.github,footer,button,.primary,.eyeline { display: flex; align-items: center }
 header,footer,.eyeline { justify-content: space-between }
 header { height: 90px; border-bottom: 1px solid var(--line) }
 .brand { font: 800 25px/1 'Inter Tight', sans-serif; letter-spacing: -1px; gap: 10px }
+.brand img { height: auto; flex: none }
 nav { font-weight: 550; gap: 32px }
 .languages { display: flex; gap: 11px; font: 550 14px var(--mono) }
 .languages a { padding-block: 6px; color: #585961 }
 .languages a:hover,.languages [aria-current] { color: var(--blue) }
 .languages [aria-current] { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px }
 .github { gap: 8px; border-left: 1px solid var(--line); padding-left: 30px }
-.github svg:first-child { width: 21px; height: 21px }
-.github svg:last-child,main p svg,.lead a svg { width: 15px; height: 15px }
+.github svg:first-child { --icon-size: 1.3em }
+.github svg:last-child,main p svg,.lead a svg { --icon-size: .95em }
 .hero,#setup { display: grid; align-items: center; gap: 5%; border-bottom: 1px solid var(--line) }
 .hero { grid-template-columns: 46% 49%; padding-block: clamp(65px,6.5vw,100px) }
 h1,h2,p,figure { margin: 0 }
@@ -64,7 +74,7 @@ p { color: #4c4d50; text-wrap: pretty }
 .primary { border-radius: 5px; padding: 14px 21px; line-height: 1.3; gap: 15px; background: var(--blue); color: white }
 .primary:hover { background: #1639b4; color: white }
 .try { gap: 8px }
-.try svg { width: 16px; height: 16px }
+.try svg { --icon-size: 1em }
 .art { width: 100%; display: block; overflow: visible; shape-rendering: crispEdges }
 figure { container-type: inline-size }
 figure[data-pair=codex-codex] .bob { fill: #8facff }
@@ -81,7 +91,7 @@ figcaption { margin-top: 16px; gap: 3cqw }
 }
 .toggle { flex-shrink: 0; border-radius: 50%; width: 30px; height: 30px; justify-content: center; color: #55575e; border: 1px solid var(--line) }
 .toggle:hover { border-color: currentColor }
-.toggle svg { width: 13px; height: 13px }
+.toggle svg { --icon-size: 13px }
 @keyframes mail {
   0%,45%,55%,100% { transform: translateX(0) }
   20%,24% { transform: translateX(53px) }
@@ -110,7 +120,7 @@ h2 { font-size: 34px; letter-spacing: -.028em; font-weight: 640; line-height: 1.
 .lead p { margin-block: 15px; max-width: 330px; font-size: 17px }
 .lead a,main p a { font-weight: 580 }
 .lead a:hover,main p a:hover { text-decoration: underline }
-.clients { display: flex; gap: 26px }
+.clients { display: flex; flex-wrap: wrap; gap: 12px 26px }
 .clients button { gap: 8px; padding: 0 1px 11px; font-weight: 560; color: #696961; border-bottom: 2px solid transparent }
 .clients button[aria-pressed=true] { color: var(--blue); border-color: currentColor }
 .clients button:hover { color: var(--blue) }
@@ -118,8 +128,8 @@ h2 { font-size: 34px; letter-spacing: -.028em; font-weight: 640; line-height: 1.
 .code span,.code strong { color: var(--blue); font-weight: 650 }
 .code span { align-self: flex-start }
 code { font: inherit; overflow-wrap: anywhere }
-.copy { margin-left: auto; padding: 5px; color: #45464b }
-.copy svg { width: 20px; height: 20px }
+.copy { flex: none; margin-left: auto; padding: 5px; color: #45464b }
+.copy svg { --icon-size: 20px }
 .instructions p { font-size: 15px }
 details { padding: 24px 0; border-bottom: 1px solid var(--line) }
 summary { cursor: pointer; font-size: 18px; font-weight: 560; list-style: none; display: flex; justify-content: space-between }
@@ -179,4 +189,14 @@ footer nav { gap: 20px; flex-wrap: wrap; font-weight: 500 }
   .pairs button { font-size: 3.5cqw }
   .toggle { width: 26px; height: 26px }
   #example h2 { font-size: 30px }
+}
+@media (max-width: 300px) {
+  header { height: auto; padding-block: 14px; flex-wrap: wrap; gap: 8px }
+  header nav { flex: auto; justify-content: space-between }
+  h1 { font-size: 12vw }
+  .clients { column-gap: 10px }
+  .eyeline { flex-wrap: wrap }
+  figcaption { flex-direction: column }
+  .pairs { flex-direction: column; gap: 4px }
+  .pairs button { font-size: 13px }
 }
