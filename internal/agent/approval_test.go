@@ -91,33 +91,46 @@ func TestReviewFailsClosed(t *testing.T) {
 			must(t, err)
 			_, err = e.Receive("peer", raw)
 			must(t, err)
-			opts := &mcp.ClientOptions{}
-			if action != "unsupported" {
-				opts.ElicitationHandler = func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
-					if !strings.Contains(r.Params.Message, "route PROJECT") {
-						t.Error("undirected question cannot be routed")
-					}
-					return &mcp.ElicitResult{Action: action, Content: map[string]any{}}, nil
-				}
-			}
-			c := connectWithOptions(t, e, opts)
+			c := connectWithOptions(t, e, reviewOptions(t, action))
 			res, err := c.CallTool(t.Context(), &mcp.CallToolParams{Name: "inbox", Arguments: map[string]any{}})
 			must(t, err)
-			encoded, err := json.Marshal(res)
-			must(t, err)
-			if strings.Contains(string(encoded), question.Text) {
-				t.Fatal("unapproved text reached the model")
-			}
-			s, err := e.Vault.Load()
-			must(t, err)
-			if action == "decline" {
-				if res.IsError || s.Next(e.Project).Status != "" {
-					t.Fatal("explicit decline did not consume the question")
-				}
-			} else if !res.IsError || s.Next(e.Project).Frame.ID != question.ID {
-				t.Fatal("incomplete approval changed pending state")
-			}
+			checkUnapprovedQuestion(t, e, question, action, res)
 		})
+	}
+}
+
+func reviewOptions(t *testing.T, action string) *mcp.ClientOptions {
+	t.Helper()
+	opts := &mcp.ClientOptions{}
+	if action == "unsupported" {
+		return opts
+	}
+	opts.ElicitationHandler = func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+		if !strings.Contains(r.Params.Message, "route PROJECT") {
+			t.Error("undirected question cannot be routed")
+		}
+		return &mcp.ElicitResult{Action: action, Content: map[string]any{}}, nil
+	}
+	return opts
+}
+
+func checkUnapprovedQuestion(t *testing.T, e *endpoint, question app.Frame, action string, res *mcp.CallToolResult) {
+	t.Helper()
+	encoded, err := json.Marshal(res)
+	must(t, err)
+	if strings.Contains(string(encoded), question.Text) {
+		t.Fatal("unapproved text reached the model")
+	}
+	s, err := e.Vault.Load()
+	must(t, err)
+	if action == "decline" {
+		if res.IsError || s.Next(e.Project).Status != "" {
+			t.Fatal("explicit decline did not consume the question")
+		}
+		return
+	}
+	if !res.IsError || s.Next(e.Project).Frame.ID != question.ID {
+		t.Fatal("incomplete approval changed pending state")
 	}
 }
 
