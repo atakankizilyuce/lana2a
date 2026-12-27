@@ -221,23 +221,28 @@ func TestRecoverAfterFailedRename(t *testing.T) {
 				requireSuccess(t, err)
 				steps, err := prepare(path, dir, binary, true, windows)
 				requireSuccess(t, err)
-				for index := range steps {
-					calls := 0
-					err := commit(steps, func(from, to string) error {
-						calls++
-						if calls == index+1 {
-							return os.ErrPermission
-						}
-						return os.Rename(from, to)
-					})
-					if !errors.Is(err, os.ErrPermission) || errors.Is(err, errRecovery) {
-						t.Fatalf("step %d: %v", index, err)
-					}
-					assertBinary(t, path, []byte("original"))
-					assertBinary(t, path+previous, []byte("backup"))
-				}
+				assertRecoveryAtEachStep(t, path, steps)
 			})
 		}
+	}
+}
+
+func assertRecoveryAtEachStep(t *testing.T, path string, steps []move) {
+	t.Helper()
+	for index := range steps {
+		calls := 0
+		err := commit(steps, func(from, to string) error {
+			calls++
+			if calls == index+1 {
+				return os.ErrPermission
+			}
+			return os.Rename(from, to)
+		})
+		if !errors.Is(err, os.ErrPermission) || errors.Is(err, errRecovery) {
+			t.Fatalf("step %d: %v", index, err)
+		}
+		assertBinary(t, path, []byte("original"))
+		assertBinary(t, path+previous, []byte("backup"))
 	}
 }
 
