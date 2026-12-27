@@ -19,6 +19,12 @@ The workflow and CODEOWNERS file alone do not enforce merge restrictions. After 
 - **Main branch checks** blocks direct pushes, force pushes and branch deletion. PRs must be current, have resolved discussions and pass the required checks, including **Owner review**. The Sonar scan skips forks and Dependabot because they lack repository secrets.
 - **Main code owner approval** requires a code owner review. For your own PR from this repository, use the administrator bypass for this review rule only after all mandatory checks pass. For an outside PR, review the latest commit and approve it normally. Never bypass review on outside contributions.
 
+### CodeQL
+
+[CodeQL](.github/workflows/codeql.yml) analyzes Go and JavaScript on pull requests, pushes to `main` and Wednesdays at 05:37 UTC. To rerun it manually, open **Actions → CodeQL → Run workflow**. This workflow uses GitHub's advanced setup. Leave default setup disabled to avoid conflicting uploads.
+
+Check both language jobs in the PR's **Checks** tab. A successful upload means the analysis ran. Review alerts separately under **Security → Code scanning** and follow the [private disclosure policy](SECURITY.md) for sensitive findings.
+
 ## Language
 
 Use English for branch names, commits, pull requests, code comments, variables, function names, tests, configuration, workflow steps and user-facing messages. The English README is the primary guide. Keep translated guides in dedicated files such as `README.tr.md`. Preserve all command names, identifiers, paths and quoted program output in translations.
