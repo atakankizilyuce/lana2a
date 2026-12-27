@@ -15,10 +15,12 @@ func TestUpdateCommandsRejectInvalidArguments(t *testing.T) {
 	}
 }
 
+type updateCase struct {
+	name, command, reply, fail, calls, message string
+}
+
 func TestUpdateFlow(t *testing.T) {
-	for _, tc := range []struct {
-		name, command, reply, fail, calls, message string
-	}{
+	for _, tc := range []updateCase{
 		{"no release", "update", "", "", "latest", "No stable"},
 		{"offline", "update", "", "latest", "latest", ""},
 		{"bad version", "update", "", "newer", "latest newer", ""},
@@ -36,70 +38,81 @@ func TestUpdateFlow(t *testing.T) {
 		{"missing backup", "rollback", "yes\n", "rollback", "check rollback", ""},
 		{"restore", "rollback", "yes\n", "", "check rollback", "restored"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var calls []string
-			var output strings.Builder
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			failure := errors.New("test failure")
-			call := func(name string) error {
-				calls = append(calls, name)
-				if tc.fail == name {
-					return failure
-				}
-				return nil
+		t.Run(tc.name, tc.run)
+	}
+}
+
+func (tc updateCase) run(t *testing.T) {
+	var calls []string
+	var output strings.Builder
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	failure := errors.New("test failure")
+	call := func(name string) error {
+		calls = append(calls, name)
+		if tc.fail == name {
+			return failure
+		}
+		return nil
+	}
+	u := tc.fakeUpdater(t, &output, cancel, call)
+	args := strings.Fields(tc.command)
+	err := u.run(ctx, args[0], args[1:])
+	tc.checkResult(t, calls, output.String(), err, failure)
+}
+
+func (tc updateCase) fakeUpdater(t *testing.T, output *strings.Builder, cancel context.CancelFunc, call func(string) error) updater {
+	tag := "v2.0.0"
+	if tc.name == "no release" {
+		tag = ""
+	}
+	return updater{
+		current: "v1.0.0", input: strings.NewReader(tc.reply), output: output,
+		latest: func(context.Context) (string, error) { return tag, call("latest") },
+		newer: func(current, latest string) (bool, error) {
+			if current != "v1.0.0" || latest != tag {
+				t.Fatal("version mismatch")
 			}
-			tag := "v2.0.0"
-			if tc.name == "no release" {
-				tag = ""
+			return tc.name != "current", call("newer")
+		},
+		check: func() error { return call("check") },
+		download: func(_ context.Context, version string) ([]byte, error) {
+			if version != tag {
+				t.Fatal("release changed")
 			}
-			u := updater{
-				current: "v1.0.0", input: strings.NewReader(tc.reply), output: &output,
-				latest: func(context.Context) (string, error) { return tag, call("latest") },
-				newer: func(current, latest string) (bool, error) {
-					if current != "v1.0.0" || latest != tag {
-						t.Fatal("version mismatch")
-					}
-					return tc.name != "current", call("newer")
-				},
-				check: func() error { return call("check") },
-				download: func(_ context.Context, version string) ([]byte, error) {
-					if version != tag {
-						t.Fatal("release changed")
-					}
-					if tc.name == "interrupt" {
-						cancel()
-					}
-					return []byte("verified"), call("download")
-				},
-				apply: func(data []byte) error {
-					if string(data) != "verified" {
-						t.Fatal("payload changed")
-					}
-					return call("apply")
-				},
-				rollback: func() error { return call("rollback") },
+			if tc.name == "interrupt" {
+				cancel()
 			}
-			args := strings.Fields(tc.command)
-			err := u.run(ctx, args[0], args[1:])
-			if got := strings.Join(calls, " "); got != tc.calls {
-				t.Fatalf("got %s, want %s", got, tc.calls)
+			return []byte("verified"), call("download")
+		},
+		apply: func(data []byte) error {
+			if string(data) != "verified" {
+				t.Fatal("payload changed")
 			}
-			switch {
-			case tc.fail != "":
-				if !errors.Is(err, failure) {
-					t.Fatalf("missing failure: %v", err)
-				}
-			case strings.HasPrefix(tc.message, "cancel") || tc.message == "context canceled":
-				if err == nil || !strings.Contains(err.Error(), tc.message) {
-					t.Fatalf("unexpected cancellation: %v", err)
-				}
-			default:
-				if err != nil || !strings.Contains(output.String(), tc.message) {
-					t.Fatalf("%v: %s", err, &output)
-				}
-			}
-		})
+			return call("apply")
+		},
+		rollback: func() error { return call("rollback") },
+	}
+}
+
+func (tc updateCase) checkResult(t *testing.T, calls []string, output string, err, failure error) {
+	t.Helper()
+	if got := strings.Join(calls, " "); got != tc.calls {
+		t.Fatalf("got %s, want %s", got, tc.calls)
+	}
+	switch {
+	case tc.fail != "":
+		if !errors.Is(err, failure) {
+			t.Fatalf("missing failure: %v", err)
+		}
+	case strings.HasPrefix(tc.message, "cancel") || tc.message == "context canceled":
+		if err == nil || !strings.Contains(err.Error(), tc.message) {
+			t.Fatalf("unexpected cancellation: %v", err)
+		}
+	default:
+		if err != nil || !strings.Contains(output, tc.message) {
+			t.Fatalf("%v: %s", err, output)
+		}
 	}
 }
 
