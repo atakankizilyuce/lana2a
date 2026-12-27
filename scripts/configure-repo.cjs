@@ -52,6 +52,7 @@ const rulesets = [
     bypass_actors: [{ actor_type: 'RepositoryRole', actor_id: 5, bypass_mode: 'pull_request' }],
     rules: [pullRequest(1)],
   },
+  require('../.github/rulesets/main-codeql.json'),
 ];
 
 function cliPath(platform, exists) {

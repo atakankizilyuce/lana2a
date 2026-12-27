@@ -32,7 +32,7 @@ function fixture() {
 
 test('preview is read-only and apply preserves existing topics and accepts reordered checks', () => {
   const { repo, rules, writes, api } = fixture();
-  assert.equal(JSON.parse(configure([], api)).length, 4);
+  assert.equal(JSON.parse(configure([], api)).length, 5);
   assert.equal(writes.length, 0);
   configure(['--apply'], api);
   assert.equal(repo.homepage, 'https://atakankizilyuce.github.io/lana2a/');
@@ -48,7 +48,43 @@ test('preview is read-only and apply preserves existing topics and accepts reord
   assert.equal(approval.bypass_actors[0].bypass_mode, 'pull_request');
   checks.reverse();
   configure(['--apply'], api);
-  assert.equal(writes.length, 4);
+  assert.equal(writes.length, 5);
+});
+
+test('adds only CodeQL to existing protections and pins each check to its GitHub app', () => {
+  const { rules, writes, api } = fixture();
+  configure(['--apply'], api);
+  assert.equal(rules.pop().name, 'Main CodeQL checks');
+  const original = structuredClone(rules);
+  writes.length = 0;
+
+  const preview = JSON.parse(configure([], api));
+  assert.equal(preview.length, 1);
+  assert.deepEqual(writes, []);
+  configure(['--apply'], api);
+  assert.deepEqual(writes, [['POST', '/rulesets']]);
+  assert.deepEqual(rules.slice(0, 2), original);
+  const codeql = rules[2];
+  assert.equal(codeql.name, 'Main CodeQL checks');
+  assert.equal(codeql.target, 'branch');
+  assert.equal(codeql.enforcement, 'active');
+  assert.deepEqual(codeql.conditions.ref_name, { include: ['refs/heads/main'], exclude: [] });
+  assert.deepEqual(codeql.bypass_actors, []);
+  assert.deepEqual(codeql.rules, [{
+    type: 'required_status_checks',
+    parameters: {
+      strict_required_status_checks_policy: true,
+      do_not_enforce_on_create: false,
+      required_status_checks: [
+        { context: 'Analyze (go)', integration_id: 15368 },
+        { context: 'Analyze (javascript-typescript)', integration_id: 15368 },
+        { context: 'CodeQL', integration_id: 57789 },
+      ],
+    },
+  }]);
+  codeql.rules[0].parameters.required_status_checks[2].integration_id = 15368;
+  assert.throws(() => configure(['--apply'], api), /existing ruleset: Main CodeQL checks/);
+  assert.equal(writes.length, 1);
 });
 
 test('refuses conflicting metadata, insufficient access and unknown options before writing', () => {
@@ -67,7 +103,7 @@ test('does not overwrite altered rules or claim success if GitHub ignores change
   configure(['--apply'], api);
   rules[0].enforcement = 'disabled';
   assert.throws(() => configure(['--apply'], api), /existing ruleset/);
-  assert.equal(writes.length, 4);
+  assert.equal(writes.length, 5);
   const read = fixture().api;
   assert.throws(() => configure(['--apply'], (method, path) => {
     if (method === 'GET') return read(method, path);
