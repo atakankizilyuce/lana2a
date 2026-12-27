@@ -56,7 +56,7 @@ const rulesets = [
 
 function cliPath(platform, exists) {
   const paths = {
-    win32: ['C:\\Program Files\\GitHub CLI\\gh.exe'],
+    win32: [String.raw`C:\Program Files\GitHub CLI\gh.exe`],
     darwin: ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'],
     linux: ['/usr/bin/gh', '/usr/local/bin/gh'],
   };
