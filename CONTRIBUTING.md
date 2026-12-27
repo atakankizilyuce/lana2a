@@ -34,6 +34,8 @@ make build
 ./bin/lana2a version
 ```
 
+Run `bash scripts/check-vulnerabilities.sh` from the repository root to reproduce the CI check against the Go vulnerability database. It scans all packages on the host, then the CLI for every target in `scripts/release-targets.sh` with cgo disabled. A reachable advisory or scanner error stops the check.
+
 For installer or plugin changes, run `node --test scripts/bootstrap.test.cjs scripts/plugins.test.cjs` with Node 22+ and Go. Regenerate both client manifests with `node plugins/lana2a/launcher.cjs` after editing the shared launcher. Keep the setup package version aligned with `VERSION`.
 
 The race detector requires a compatible C compiler. Without Make, run `go mod tidy -diff`, `go mod verify`, `go vet ./...`, `go test ./...` and `go build ./cmd/lana2a`. Use `gofmt` on changed Go files. Add regression coverage and run the relevant clients before changing consent or routing behavior.

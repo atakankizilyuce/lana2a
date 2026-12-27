@@ -25,8 +25,9 @@ for file in "${guides[@]}"; do
 done
 git rev-parse HEAD > "$stage/COMMIT"
 export CGO_ENABLED=0
-for os in linux darwin windows; do
-  for arch in amd64 arm64; do
+source scripts/release-targets.sh
+for os in "${release_systems[@]}"; do
+  for arch in "${release_architectures[@]}"; do
     export GOOS="$os" GOARCH="$arch"
     filename="lana2a_${version}_${os}_${arch}"
     echo "Packaging $filename"
