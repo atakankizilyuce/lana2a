@@ -7,6 +7,7 @@
 [![Visit the LANA2A website in English](https://img.shields.io/badge/Website-English-166B57)](https://atakankizilyuce.github.io/lana2a/)
 [![CI on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/ci.yml?query=branch%3Amain)
 [![SonarQube Cloud on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/sonarcloud.yml)
+[![CodeQL on main](https://github.com/atakankizilyuce/lana2a/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/atakankizilyuce/lana2a/actions/workflows/codeql.yml)
 [![Latest stable release][stable-badge]](https://github.com/atakankizilyuce/lana2a/releases)
 [![Go version](https://img.shields.io/github/go-mod/go-version/atakankizilyuce/lana2a/main?label=Go)](go.mod)
 [![License](https://img.shields.io/github/license/atakankizilyuce/lana2a)](LICENSE)
