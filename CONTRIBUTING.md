@@ -12,14 +12,17 @@ Only official Dependabot update PRs from this repository are exempt from the bra
 
 ### Repository settings for the owner
 
-From a reviewed checkout of upstream `main`, use Node.js 22+ and GitHub CLI authenticated as the repository administrator. Preview the changes with `node scripts/configure-repo.cjs`. Run `node scripts/configure-repo.cjs --apply` to create the two rulesets, link the project site and add discovery topics. The script targets only `atakankizilyuce/lana2a`. It preserves existing topics and stops if an existing homepage or named ruleset conflicts. A partial run can be retried.
+From a reviewed checkout of upstream `main`, use Node.js 22+ and GitHub CLI authenticated as the repository administrator. Preview the changes with `node scripts/configure-repo.cjs`. Run `node scripts/configure-repo.cjs --apply` to create the three rulesets, link the project site and add discovery topics. The script targets only `atakankizilyuce/lana2a`. It preserves existing topics and stops if an existing homepage or named ruleset conflicts. A partial run can be retried.
 
 The workflow and CODEOWNERS file alone do not enforce merge restrictions. After applying the settings, check **Settings → Rules → Rulesets** and run `gh api repos/atakankizilyuce/lana2a/rules/branches/main`.
 
 - **Main branch checks** blocks direct pushes, force pushes and branch deletion. PRs must be current, have resolved discussions and pass the required checks, including **Owner review**. The Sonar scan skips forks and Dependabot because they lack repository secrets.
 - **Main code owner approval** requires a code owner review. For your own PR from this repository, use the administrator bypass for this review rule only after all mandatory checks pass. For an outside PR, review the latest commit and approve it normally. Never bypass review on outside contributions.
+- **Main CodeQL checks** requires both GitHub Actions jobs (`Analyze (go)` and `Analyze (javascript-typescript)`) and the `CodeQL` result from GitHub Advanced Security. This rule has no bypass. Keep these names in sync with the workflow.
 
 ### CodeQL
+
+To add only the CodeQL requirement to an existing installation, import [main-codeql.json](.github/rulesets/main-codeql.json) under **Settings → Rules → Rulesets → New ruleset → Import a ruleset**. Confirm that all three checks appear as required on a pull request to `main`. The existing branch and review rules stay in place.
 
 [CodeQL](.github/workflows/codeql.yml) analyzes Go and JavaScript on pull requests, pushes to `main` and Wednesdays at 05:37 UTC. To rerun it manually, open **Actions → CodeQL → Run workflow**. This workflow uses GitHub's advanced setup. Leave default setup disabled to avoid conflicting uploads.
 
